@@ -88,12 +88,13 @@
           <option value="time-asc"${q===`time-asc`?` selected`:``}>${z(R(`时间短→长`,`Fastest`))}</option>
           <option value="time-desc"${q===`time-desc`?` selected`:``}>${z(R(`时间长→短`,`Slowest`))}</option>
           <option value="price-asc"${q===`price-asc`?` selected`:``}>${z(R(`价格低→高`,`Cheapest`))}</option>
+          <option value="price-desc"${q===`price-desc`?` selected`:``}>${z(R(`价格高→低`,`Priciest`))}</option>
         </select>
       </div>
       <p class="seed-count" data-seed-count></p>
       <div class="seed-grid" data-seed-grid>${we(e.id)}</div>
     </section>
-  </div>`}function Ce(){let e=k(F.xp).level,n=Math.max(...t.map(e=>e.level)),r=Math.min(e+2,n),i=t.filter(e=>e.level<=r&&(!e.fest||c(e.fest))).map(t=>({def:t,locked:e<t.level})),a=xe.trim().toLowerCase();return a&&(i=i.filter(({def:e})=>e.nameZh.toLowerCase().includes(a)||e.nameEn.toLowerCase().includes(a))),K===`plantable`&&(i=i.filter(({locked:e})=>!e)),K===`locked`&&(i=i.filter(({locked:e})=>e)),i=q===`time-asc`?i.slice().sort((e,t)=>e.def.growMs-t.def.growMs):q===`time-desc`?i.slice().sort((e,t)=>t.def.growMs-e.def.growMs):q===`price-asc`?i.slice().sort((e,t)=>e.def.cost-t.def.cost):i.slice().sort((e,t)=>e.def.level-t.def.level||e.def.growMs-t.def.growMs)}function we(e){let t=Ce();return t.length?t.map(({def:t,locked:n})=>{let r=!n&&F.coins<t.cost,i=w(t,e),a=Math.round(t.price*Te(e).yieldMult);return`<button class="seed-card c-${t.id}${n?` locked`:``}${r?` poor`:``}"
+  </div>`}function Ce(){let e=k(F.xp).level,n=Math.max(...t.map(e=>e.level)),r=Math.min(e+2,n),i=t.filter(e=>e.level<=r&&(!e.fest||c(e.fest))).map(t=>({def:t,locked:e<t.level})),a=xe.trim().toLowerCase();a&&(i=i.filter(({def:e})=>e.nameZh.toLowerCase().includes(a)||e.nameEn.toLowerCase().includes(a))),K===`plantable`&&(i=i.filter(({locked:e})=>!e)),K===`locked`&&(i=i.filter(({locked:e})=>e));let o=[],s=[];for(let e of i)(e.locked?s:o).push(e);let l={"time-asc":(e,t)=>e.def.growMs-t.def.growMs,"time-desc":(e,t)=>t.def.growMs-e.def.growMs,"price-asc":(e,t)=>e.def.cost-t.def.cost,"price-desc":(e,t)=>t.def.cost-e.def.cost,default:(e,t)=>e.def.level-t.def.level||e.def.growMs-t.def.growMs},u=l[q]??l.default;return[...o.slice().sort(u),...s.sort((e,t)=>e.def.level-t.def.level||e.def.growMs-t.def.growMs)]}function we(e){let t=Ce();return t.length?t.map(({def:t,locked:n})=>{let r=!n&&F.coins<t.cost,i=w(t,e),a=Math.round(t.price*Te(e).yieldMult);return`<button class="seed-card c-${t.id}${n?` locked`:``}${r?` poor`:``}"
       data-action="plant" data-crop="${t.id}" data-index="${I}"
       aria-label="${z(b(t,P))}${n?`，Lv.${t.level} 解锁`:`，${t.cost} 金币`}">
       <div class="seed-top">
