@@ -1,0 +1,1528 @@
+/* 开心农场：所有颜色都来自 NextTodo 的 --nt-* 主题变量，再用 color-mix 调出菜地、泥土和晴天的层次。 */
+:root {
+  --farm-leaf: var(--nt-primary);
+  --farm-leaf-deep: color-mix(in srgb, var(--nt-primary) 72%, var(--nt-text));
+  --farm-leaf-soft: color-mix(in srgb, var(--nt-primary) 20%, var(--nt-surface));
+  --farm-leaf-faint: color-mix(in srgb, var(--nt-primary) 9%, var(--nt-surface));
+  --farm-grass: color-mix(in srgb, var(--nt-primary) 28%, var(--nt-surface));
+  --farm-grass-deep: color-mix(in srgb, var(--nt-primary) 38%, var(--nt-surface));
+  --farm-soil: color-mix(in srgb, var(--nt-warn) 32%, var(--nt-surface-container));
+  --farm-soil-deep: color-mix(in srgb, var(--nt-warn) 44%, var(--nt-surface-container));
+  --farm-soil-line: color-mix(in srgb, var(--nt-warn) 42%, var(--nt-outline));
+  --farm-gold: var(--nt-warn);
+  --farm-gold-soft: color-mix(in srgb, var(--nt-warn) 20%, var(--nt-surface));
+  --farm-shadow: 0 8px 24px color-mix(in srgb, var(--nt-text) 12%, transparent);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: none;
+  color: var(--nt-text);
+  font-family: var(--nt-font, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif);
+  font-size: var(--nt-font-size, 15px);
+  line-height: var(--nt-line-height, 1.5);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+}
+
+button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--nt-primary) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.farm {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 6px max(var(--nt-card-margin, 14px), 12px) 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--nt-text);
+}
+
+/* ---------- 顶部农场横幅 ---------- */
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  padding: 14px 16px 13px;
+  background:
+    radial-gradient(circle at 86% 20%, color-mix(in srgb, var(--nt-surface) 55%, transparent) 0 18px, transparent 19px),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--nt-primary) 14%, var(--nt-surface)) 0%,
+      color-mix(in srgb, var(--nt-primary) 22%, var(--nt-surface)) 42%,
+      color-mix(in srgb, var(--nt-primary) 28%, var(--nt-surface)) 43%,
+      color-mix(in srgb, var(--nt-primary) 34%, var(--nt-surface)) 100%
+    );
+  border: 1.5px solid color-mix(in srgb, var(--nt-primary) 24%, var(--nt-surface));
+  box-shadow: var(--farm-shadow);
+  color: var(--nt-text);
+  min-height: 122px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hero-sun {
+  position: absolute;
+  top: 10px;
+  right: 18px;
+  font-size: 32px;
+  line-height: 1;
+  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--nt-warn) 30%, transparent));
+  animation: sunGlow 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.hero-cloud {
+  position: absolute;
+  font-size: 30px;
+  opacity: 0.92;
+  pointer-events: none;
+  animation: cloudDrift 16s linear infinite;
+}
+
+.hero-cloud.c1 {
+  top: 14px;
+  left: 34%;
+  font-size: 25px;
+  animation-duration: 19s;
+}
+
+.hero-cloud.c2 {
+  top: 42px;
+  right: 28%;
+  font-size: 20px;
+  opacity: 0.7;
+  animation-duration: 24s;
+  animation-delay: -7s;
+}
+
+.hero-top,
+.hero-wallet {
+  position: relative;
+  z-index: 2;
+}
+
+.hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-right: 42px;
+}
+
+.hero-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--nt-text);
+}
+
+.hero-title .leaf {
+  font-size: 20px;
+}
+
+.hero-sub {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--nt-text-variant);
+  font-weight: 500;
+}
+
+.hero-level {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nt-surface) 78%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--nt-surface) 90%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--nt-primary) 14%, transparent);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--nt-primary);
+  white-space: nowrap;
+}
+
+.hero-wallet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.coin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px 6px 9px;
+  border-radius: 999px;
+  background: var(--nt-surface);
+  border: 1.5px solid color-mix(in srgb, var(--nt-warn) 42%, var(--nt-outline-variant));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--nt-warn) 16%, transparent);
+  font-size: 15px;
+  font-weight: 850;
+  color: var(--nt-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.coin-pill .coin {
+  font-size: 17px;
+  line-height: 1;
+}
+
+/* CSS 画的金币：避免新 emoji 字形缺失（🪙 在部分桌面字体里是空框）。 */
+.coin-ico {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 28%,
+    color-mix(in srgb, var(--nt-warn) 30%, var(--nt-surface)) 0%,
+    color-mix(in srgb, var(--nt-warn) 62%, var(--nt-surface)) 42%,
+    color-mix(in srgb, var(--nt-warn) 78%, var(--nt-text)) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--nt-warn) 55%, var(--nt-text));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--nt-warn) 18%, var(--nt-surface));
+  vertical-align: -0.14em;
+}
+
+.coin-pill .coin-ico,
+.plot-btn .mini-coin .coin-ico,
+.prop-cost .coin-ico,
+.prop-btn .coin-ico,
+.qp-cost .coin-ico,
+.seed-cost .coin-ico,
+.sheet-sub .coin-ico {
+  width: 1em;
+  height: 1em;
+}
+
+.coin-pill small {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--nt-text-variant);
+}
+
+.xp-box {
+  flex: 1 1 150px;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.xp-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--nt-text-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.xp-track {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nt-surface) 75%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nt-surface) 85%, transparent);
+  overflow: hidden;
+}
+
+.xp-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--farm-leaf), var(--farm-leaf-deep));
+  transition: width 0.35s ease;
+}
+
+/* ---------- 菜地 ---------- */
+.field-card {
+  position: relative;
+  border-radius: 26px;
+  padding: 10px 10px 10px;
+  background:
+    radial-gradient(circle at 12% 14%, color-mix(in srgb, var(--nt-surface) 55%, transparent) 0 2px, transparent 2.5px) 0 0 / 22px 22px,
+    linear-gradient(180deg, var(--farm-leaf-faint) 0%, var(--farm-grass) 100%);
+  border: 1.5px solid color-mix(in srgb, var(--nt-primary) 24%, var(--nt-outline-variant));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--nt-primary) 12%, transparent);
+}
+
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 8px;
+}
+
+.field-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--nt-text);
+}
+
+.field-title .count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--nt-primary);
+  background: color-mix(in srgb, var(--nt-surface) 78%, transparent);
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-note {
+  font-size: 10.5px;
+  color: var(--nt-text-variant);
+  white-space: nowrap;
+}
+
+.plots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* 5×5 紧凑菜地：格子变小，元素随之缩小 */
+.plot {
+  position: relative;
+  min-height: 124px;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 6px;
+  border: 2px solid color-mix(in srgb, var(--nt-surface) 72%, transparent);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 15px, var(--farm-soil-line) 15px 17px),
+    linear-gradient(155deg, var(--farm-soil) 0%, var(--farm-soil-deep) 100%);
+  box-shadow: inset 0 4px 10px color-mix(in srgb, var(--nt-text) 16%, transparent),
+    0 3px 8px color-mix(in srgb, var(--nt-text) 12%, transparent);
+  color: var(--nt-text);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.plot.empty {
+  cursor: pointer;
+}
+
+.plot.empty:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: 2px;
+}
+
+.plot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 28% 24%, color-mix(in srgb, var(--nt-surface) 16%, transparent), transparent 45%);
+  pointer-events: none;
+}
+
+.plot.empty {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--nt-outline) 55%, transparent) 15px 17px),
+    linear-gradient(155deg, color-mix(in srgb, var(--nt-warn) 22%, var(--nt-surface-container)) 0%, var(--farm-soil) 100%);
+}
+
+.plot.mature {
+  border-color: var(--farm-gold);
+  box-shadow: inset 0 4px 10px color-mix(in srgb, var(--nt-text) 14%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--nt-warn) 28%, transparent),
+    0 6px 16px color-mix(in srgb, var(--nt-warn) 24%, transparent);
+}
+
+.plot.locked {
+  background:
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--nt-surface) 8%, transparent) 0 8px, transparent 8px 16px),
+    linear-gradient(155deg, var(--nt-surface-container) 0%, var(--nt-surface-high) 100%);
+  border-style: dashed;
+  border-color: var(--nt-outline);
+  color: var(--nt-text-variant);
+}
+
+/* ---------- 土地品阶：普通 → 红土地 → 黑土地 → 金土地 ---------- */
+.plot.g1 {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--nt-error) 26%, var(--farm-soil-line)) 15px 17px),
+    linear-gradient(155deg, color-mix(in srgb, var(--nt-error) 22%, var(--farm-soil)) 0%, color-mix(in srgb, var(--nt-error) 34%, var(--farm-soil-deep)) 100%);
+}
+
+.plot.g2 {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--nt-text) 22%, transparent) 15px 17px),
+    linear-gradient(155deg, color-mix(in srgb, var(--nt-text) 34%, var(--farm-soil)) 0%, color-mix(in srgb, var(--nt-text) 52%, var(--farm-soil-deep)) 100%);
+}
+
+
+.plot.g1 .plot-btn.watered,
+.plot.g2 .plot-btn.watered,
+.plot.g3 .plot-btn.watered {
+  color: var(--nt-surface);
+  background: color-mix(in srgb, var(--nt-text) 30%, transparent);
+  border-color: color-mix(in srgb, var(--nt-surface) 45%, transparent);
+}
+
+.plot.g1 .plot-progress,
+.plot.g2 .plot-progress,
+.plot.g3 .plot-progress {
+  background: color-mix(in srgb, var(--nt-surface) 28%, transparent);
+}
+
+.plot.g1 .plot-no,
+.plot.g2 .plot-no,
+.plot.g3 .plot-no {
+  color: var(--nt-surface);
+  background: color-mix(in srgb, var(--nt-text) 45%, transparent);
+}
+
+.plot.g3 {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--nt-warn) 42%, transparent) 15px 17px),
+    linear-gradient(155deg, color-mix(in srgb, var(--nt-warn) 42%, var(--farm-soil)) 0%, color-mix(in srgb, var(--nt-warn) 62%, var(--farm-soil-deep)) 100%);
+  border-color: color-mix(in srgb, var(--nt-warn) 55%, var(--nt-surface));
+  box-shadow: inset 0 4px 10px color-mix(in srgb, var(--nt-text) 14%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--nt-warn) 35%, transparent),
+    0 6px 16px color-mix(in srgb, var(--nt-warn) 26%, transparent);
+}
+
+.plot-grade {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  font-size: 9.5px;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 1px 6px;
+  color: var(--nt-surface);
+  background: color-mix(in srgb, var(--nt-error) 78%, var(--nt-text));
+}
+
+.plot-grade.g2 {
+  background: color-mix(in srgb, var(--nt-text) 88%, var(--nt-surface));
+}
+
+.plot-grade.g3 {
+  background: linear-gradient(180deg, var(--nt-warn), color-mix(in srgb, var(--nt-warn) 72%, var(--nt-text)));
+  color: var(--nt-on-warn, var(--nt-surface));
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--nt-warn) 45%, transparent);
+}
+
+.plot-btn.upgrade {
+  background: color-mix(in srgb, var(--nt-warn) 16%, var(--nt-surface));
+  color: var(--nt-text);
+  border: 1px solid color-mix(in srgb, var(--nt-warn) 45%, var(--nt-surface));
+  padding: 2px 6px;
+}
+
+
+/* ---------- 种子铺：搜索 / 筛选 / 未解锁横条 ---------- */
+.seed-controls {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+  margin: 0 0 8px;
+}
+
+.seed-search {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid var(--nt-outline);
+  border-radius: 12px;
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 7px 10px;
+  outline: none;
+}
+
+.seed-search:focus {
+  border-color: var(--nt-primary);
+}
+
+.seed-controls select {
+  flex: 0 0 auto;
+  border: 1.5px solid var(--nt-outline);
+  border-radius: 12px;
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 4px;
+  max-width: 84px;
+}
+
+.seed-count {
+  margin: -2px 2px 8px;
+  font-size: 10.5px;
+  color: var(--nt-text-variant);
+}
+
+.seed-card.locked {
+  opacity: 0.55;
+  filter: saturate(0.35);
+}
+
+.seed-lockbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+  padding: 3px 0 4px;
+  color: var(--nt-text-variant);
+  background: color-mix(in srgb, var(--nt-surface) 72%, transparent);
+  border-top: 1px dashed var(--nt-outline);
+  border-radius: 0 0 12px 12px;
+  filter: none;
+  opacity: 1;
+}
+
+.seed-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--nt-text-variant);
+  font-size: 12px;
+  padding: 14px 0;
+}
+
+/* ---------- 收获图鉴 ---------- */
+.stat-card.clickable {
+  cursor: pointer;
+  border: 1.5px dashed color-mix(in srgb, var(--nt-primary) 45%, var(--nt-surface));
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.stat-card.clickable:active {
+  transform: scale(0.97);
+}
+
+.harvest-list {
+  max-height: 46vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+.harvest-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--nt-surface-container);
+  border-radius: 14px;
+  padding: 9px 10px;
+}
+
+.harvest-emoji {
+  font-size: 22px;
+  line-height: 1.2;
+  margin-top: 1px;
+}
+
+.harvest-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.harvest-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--nt-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.prof-chip {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--nt-surface);
+  background: linear-gradient(180deg, var(--nt-warn), color-mix(in srgb, var(--nt-warn) 70%, var(--nt-text)));
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.harvest-meta {
+  font-size: 11px;
+  color: var(--nt-text-variant);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.prof-track {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nt-text) 12%, transparent);
+  overflow: hidden;
+  margin-top: 5px;
+}
+
+.prof-track > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--farm-leaf-soft), var(--nt-warn));
+  transition: width 0.3s ease;
+}
+
+.prof-note {
+  font-size: 9.5px;
+  color: var(--nt-text-variant);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grade-note {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--nt-text);
+  background: color-mix(in srgb, var(--nt-warn) 14%, var(--nt-surface));
+  border: 1px dashed color-mix(in srgb, var(--nt-warn) 40%, var(--nt-surface));
+}
+
+.plot-no {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  z-index: 2;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--nt-text-variant);
+  background: color-mix(in srgb, var(--nt-surface) 68%, transparent);
+  border-radius: 999px;
+  padding: 1px 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot-watered {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  z-index: 2;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--nt-primary);
+  background: color-mix(in srgb, var(--nt-primary) 18%, var(--nt-surface));
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.plot-emoji {
+  position: relative;
+  z-index: 1;
+  font-size: 32px;
+  line-height: 1.1;
+  margin-top: 3px;
+  filter: drop-shadow(0 4px 4px color-mix(in srgb, var(--nt-text) 24%, transparent));
+  transform-origin: 50% 85%;
+}
+
+.plot.growing .plot-emoji {
+  animation: sway 3.2s ease-in-out infinite;
+}
+
+.plot.mature .plot-emoji {
+  font-size: 36px;
+  animation: bounce 1.5s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--nt-warn) 55%, transparent))
+    drop-shadow(0 4px 4px color-mix(in srgb, var(--nt-text) 22%, transparent));
+}
+
+.plot-title {
+  position: relative;
+  z-index: 1;
+  font-size: 11.5px;
+  white-space: nowrap;
+  font-weight: 800;
+  color: var(--nt-text);
+  text-shadow: none;
+  line-height: 1.25;
+}
+
+.plot-timer {
+  position: relative;
+  z-index: 1;
+  font-size: 9.5px;
+  color: var(--nt-text-variant);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.plot-progress {
+  position: relative;
+  z-index: 1;
+  width: 78%;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nt-text) 16%, transparent);
+  overflow: hidden;
+  margin-top: 1px;
+}
+
+.plot-progress > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--farm-leaf-soft), var(--nt-primary));
+  transition: width 0.4s linear;
+}
+
+.plot-btn {
+  position: relative;
+  z-index: 2;
+  margin-top: 3px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.12s ease, filter 0.12s ease, opacity 0.12s ease;
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--nt-text) 18%, transparent);
+}
+
+.plot-btn:active {
+  transform: scale(0.94);
+}
+
+.plot-btn.water {
+  background: color-mix(in srgb, var(--nt-primary) 24%, var(--nt-surface));
+  color: var(--nt-text);
+  border: 1px solid color-mix(in srgb, var(--nt-primary) 40%, var(--nt-surface));
+}
+
+.plot-btn.watered {
+  background: color-mix(in srgb, var(--nt-surface) 26%, transparent);
+  color: var(--nt-text-variant);
+  border: 1px dashed var(--nt-outline);
+  box-shadow: none;
+  font-weight: 700;
+  white-space: nowrap;
+  font-size: 9px;
+}
+
+.plot-btn.harvest {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nt-warn) 82%, var(--nt-surface)), var(--nt-warn));
+  color: var(--nt-on-warn, var(--nt-surface));
+  border: 1px solid color-mix(in srgb, var(--nt-warn) 70%, var(--nt-surface));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--nt-warn) 42%, transparent);
+  font-size: 11.5px;
+  padding: 4px 13px;
+  animation: pulseBtn 1.8s ease-in-out infinite;
+}
+
+.plot-empty-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--nt-text) 34%, transparent);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  color: var(--nt-text-variant);
+  margin-top: 3px;
+}
+
+.plot-lock-icon {
+  font-size: 31px;
+  line-height: 1.1;
+  margin-top: 8px;
+  filter: drop-shadow(0 3px 3px color-mix(in srgb, var(--nt-text) 20%, transparent));
+}
+
+.plot-btn.unlock {
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  border: 1px solid var(--nt-outline-variant);
+  padding: 5px 11px;
+}
+
+.plot-btn.unlock.short {
+  background: transparent;
+  color: var(--nt-text-variant);
+  border-style: dashed;
+  border-color: var(--nt-outline);
+  box-shadow: none;
+  white-space: nowrap;
+  font-size: 10px;
+  padding: 2px 7px;
+}
+
+.plot-btn .mini-coin {
+  font-size: 11px;
+}
+
+.plot-btn .mini-coin .coin-ico {
+  width: 10px;
+  height: 10px;
+}
+
+/* ---------- 统计卡 ---------- */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat-card {
+  border-radius: 17px;
+  padding: 9px 8px 8px;
+  background: var(--nt-surface-low);
+  border: 1.5px solid var(--nt-outline-variant);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  color: var(--nt-text);
+}
+
+.stat-card .num {
+  font-size: 17px;
+  font-weight: 850;
+  color: var(--nt-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-card .lbl {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--nt-text-variant);
+}
+
+.tip {
+  margin: 0;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--nt-text-variant);
+}
+
+/* ---------- 种子选择抽屉 ---------- */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: color-mix(in srgb, var(--nt-text) 42%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: fadeIn 0.18s ease;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 84dvh;
+  overflow-y: auto;
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  border-radius: 26px 26px 0 0;
+  border: 1px solid var(--nt-outline-variant);
+  border-bottom: 0;
+  padding: 15px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -12px 32px color-mix(in srgb, var(--nt-text) 22%, transparent);
+  animation: slideUp 0.24s cubic-bezier(0.22, 0.9, 0.35, 1);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 850;
+  color: var(--nt-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sheet-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--nt-surface-container);
+  color: var(--nt-text-variant);
+  font-size: 17px;
+  display: grid;
+  place-items: center;
+}
+
+.sheet-close:active {
+  transform: scale(0.94);
+}
+
+.sheet-sub {
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  color: var(--nt-text-variant);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sheet-sub b {
+  color: var(--nt-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.seed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.seed-card {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  border-radius: 18px;
+  padding: 10px 10px 9px;
+  background: var(--farm-leaf-faint);
+  border: 1.5px solid var(--nt-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 112px;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.15s ease;
+}
+
+.seed-card.c-radish,
+.seed-card.c-watermelon {
+  background: color-mix(in srgb, var(--nt-primary) 13%, var(--nt-surface));
+}
+
+.seed-card.c-strawberry,
+.seed-card.c-pumpkin {
+  background: color-mix(in srgb, var(--nt-warn) 13%, var(--nt-surface));
+}
+
+.seed-card.c-corn,
+.seed-card.c-sunflower {
+  background: color-mix(in srgb, var(--nt-warn) 22%, var(--nt-surface));
+}
+
+.seed-card:active {
+  transform: scale(0.97);
+}
+
+.seed-card:not(.locked):not(.poor):hover {
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--nt-primary) 16%, transparent);
+}
+
+.seed-card.locked {
+  background: var(--nt-surface-container);
+  opacity: 0.88;
+}
+
+.seed-card.poor .seed-cost {
+  color: var(--nt-error);
+  background: color-mix(in srgb, var(--nt-error) 12%, var(--nt-surface));
+}
+
+.seed-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.seed-emoji {
+  font-size: 34px;
+  line-height: 1.1;
+  filter: drop-shadow(0 3px 3px color-mix(in srgb, var(--nt-text) 18%, transparent));
+}
+
+.seed-cost {
+  font-size: 11.5px;
+  font-weight: 850;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nt-surface) 78%, transparent);
+  color: var(--nt-text);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.seed-name {
+  font-size: 13px;
+  font-weight: 850;
+  color: var(--nt-text);
+  margin-top: 3px;
+}
+
+.seed-tag {
+  align-self: flex-start;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 999px;
+  margin-top: 4px;
+  background: color-mix(in srgb, var(--nt-primary) 14%, var(--nt-surface));
+  color: var(--nt-primary);
+}
+
+.seed-free-note {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--nt-text) 65%, transparent);
+  background: color-mix(in srgb, var(--nt-warning) 14%, transparent);
+  border-radius: 8px;
+  padding: 4px 7px;
+}
+
+.seed-tag.free {
+  background: color-mix(in srgb, var(--nt-warn) 16%, var(--nt-surface));
+  color: var(--nt-warn);
+}
+
+.seed-meta {
+  font-size: 10.5px;
+  color: var(--nt-text-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.seed-sell {
+  font-size: 10.5px;
+  color: var(--nt-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.seed-lock {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--nt-text-variant);
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-outline-variant);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+/* ---------- 自定义 toast ---------- */
+.toast-stack {
+  position: fixed;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  width: max-content;
+  max-width: min(92vw, 420px);
+}
+
+.toast {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--nt-inverse-surface, var(--nt-text));
+  color: var(--nt-on-inverse-surface, var(--nt-surface));
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--nt-text) 25%, transparent);
+  animation: toastIn 0.22s ease;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.toast.gold {
+  background: var(--nt-warn);
+  color: var(--nt-on-warn, var(--nt-surface));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--nt-warn) 38%, transparent);
+}
+
+/* ---------- 响应式 ---------- */
+@media (min-width: 640px) {
+  .farm {
+    padding-top: 12px;
+    gap: 12px;
+  }
+
+  .hero {
+    min-height: 136px;
+    padding: 16px 20px 15px;
+  }
+
+  .hero-title {
+    font-size: 24px;
+  }
+
+  .plots {
+    gap: 12px;
+  }
+
+  .plot {
+    min-height: 158px;
+    border-radius: 18px;
+  }
+
+  .plot-emoji {
+    font-size: 44px;
+  }
+
+  .plot.mature .plot-emoji {
+    font-size: 48px;
+  }
+
+  .plot-title {
+    font-size: 12.5px;
+  }
+
+  .plot-btn {
+    min-height: 31px;
+    font-size: 12px;
+  }
+
+  .sheet-backdrop {
+    align-items: center;
+    padding: 18px;
+  }
+
+  .sheet {
+    border-radius: 26px;
+    border-bottom: 1px solid var(--nt-outline-variant);
+    padding: 18px 18px 18px;
+    max-width: 620px;
+  }
+
+  .seed-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 359px) {
+  .hero-title {
+    font-size: 20px;
+  }
+
+  .plot {
+    min-height: 138px;
+  }
+
+  .plot-emoji {
+    font-size: 38px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@keyframes sunGlow {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.06) rotate(5deg);
+  }
+}
+
+@keyframes cloudDrift {
+  0% {
+    transform: translateX(-12px);
+  }
+  50% {
+    transform: translateX(14px);
+  }
+  100% {
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.05);
+  }
+}
+
+@keyframes pulseBtn {
+  0%,
+  100% {
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--nt-warn) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 3px 15px color-mix(in srgb, var(--nt-warn) 68%, transparent);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(26px);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ---------- v1.7.0：一键操作 / 道具 / 事件 / 节日限定 ---------- */
+
+.quick-row {
+  display: flex;
+  gap: 6px;
+  padding: 0 2px 8px;
+}
+
+.qa-btn {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 7px 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--nt-primary) 12%, var(--nt-surface));
+  color: var(--nt-primary);
+  border: 1px solid color-mix(in srgb, var(--nt-primary) 26%, transparent);
+}
+
+.qa-btn:active {
+  transform: scale(0.96);
+}
+
+.target-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 2px 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--nt-warn) 14%, var(--nt-surface));
+  color: var(--nt-text);
+  border: 1px dashed color-mix(in srgb, var(--nt-warn) 45%, transparent);
+}
+
+.target-banner b {
+  color: var(--nt-warn);
+}
+
+.target-cancel {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nt-text) 10%, var(--nt-surface));
+  color: var(--nt-text-variant);
+}
+
+.plot-event {
+  position: absolute;
+  top: 4px;
+  left: 34px;
+  z-index: 2;
+  font-size: 15px;
+  line-height: 1;
+  padding: 3px 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--nt-surface) 72%, transparent);
+  animation: plot-event-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes plot-event-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+.plot-bonus {
+  font-size: 10px;
+}
+
+.fest-banner {
+  font-size: 11px;
+  font-weight: 800;
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--nt-error) 10%, var(--nt-surface));
+  color: var(--nt-error);
+}
+
+.seed-tag.fest {
+  background: color-mix(in srgb, var(--nt-error) 12%, var(--nt-surface));
+  color: var(--nt-error);
+}
+
+.seed-prof {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--nt-warn);
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-plant {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--nt-primary) 12%, var(--nt-surface));
+  color: var(--nt-text);
+  border: 1px solid color-mix(in srgb, var(--nt-primary) 30%, transparent);
+}
+
+.quick-plant b {
+  color: var(--nt-primary);
+}
+
+.quick-plant .qp-cost {
+  margin-left: auto;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--nt-text-variant);
+}
+
+.prop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prop-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-align: left;
+  background: var(--nt-surface-container);
+  border: 1px solid var(--nt-outline-variant);
+}
+
+.prop-item.poor {
+  opacity: 0.55;
+}
+
+.prop-emoji {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.prop-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.prop-name {
+  font-size: 13px;
+  font-weight: 850;
+  color: var(--nt-text);
+}
+
+.prop-desc {
+  font-size: 10.5px;
+  color: var(--nt-text-variant);
+}
+
+.prop-cost {
+  font-size: 12px;
+  font-weight: 850;
+  color: var(--nt-primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.prop-stock {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--nt-primary);
+  background: color-mix(in srgb, var(--nt-primary) 12%, var(--nt-surface));
+}
+
+.prop-act {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 78px;
+}
+
+.prop-btn {
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 850;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  transition: transform 0.12s ease, filter 0.12s ease, opacity 0.12s ease;
+}
+
+.prop-btn:active {
+  transform: scale(0.94);
+}
+
+.prop-btn.buy {
+  background: color-mix(in srgb, var(--nt-primary) 16%, var(--nt-surface));
+  color: var(--nt-primary);
+  border: 1px solid color-mix(in srgb, var(--nt-primary) 35%, var(--nt-outline-variant));
+}
+
+.prop-btn.buy:disabled {
+  opacity: 0.5;
+}
+
+.prop-btn.use {
+  background: color-mix(in srgb, var(--nt-primary) 82%, var(--nt-surface));
+  color: var(--nt-surface);
+  border: 1px solid transparent;
+}
+
+.prop-btn.use.off,
+.prop-btn.use:disabled {
+  opacity: 0.45;
+}
+
+.prop-hint {
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--nt-text-variant);
+  text-align: right;
+}
+
+.target-stock {
+  font-size: 11px;
+  color: var(--nt-text-variant);
+}
+
+.plot-btn.shovel {
+  background: color-mix(in srgb, var(--nt-surface) 70%, transparent);
+  color: var(--nt-error);
+  border: 1px dashed color-mix(in srgb, var(--nt-error) 45%, var(--nt-outline-variant));
+}
+
+.farm-art { width:1.2em; height:1.2em; vertical-align:middle; flex:none; pointer-events:none; color:var(--nt-primary); }
+.plot-emoji .farm-art,.plot-empty-icon .farm-art { width:48px;height:48px; }
+.seed-emoji .farm-art,.prop-emoji .farm-art,.harvest-emoji .farm-art { width:32px;height:32px; }
+.seed-pages { grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px; }
+.seed-pages button { padding:8px 14px;border-radius:12px;background:var(--farm-leaf-soft);color:var(--nt-text); }
+.seed-pages button:disabled { opacity:.45; }
+.plot-empty-icon {width:48px;height:48px;border:0;margin:0;line-height:1;}
+.plot-title,.plot-timer {background:color-mix(in srgb,var(--nt-surface) 86%,transparent);color:var(--nt-text);border-radius:9px;padding:1px 4px;max-width:100%;white-space:normal;text-align:center}
+.plot-emoji {filter:none}
+.festival-link {display:block;background:var(--farm-gold-soft);color:var(--nt-text);padding:8px 14px;border-radius:12px;font-weight:700;margin-bottom:8px;}
+.daily-limit {display:block;color:var(--nt-primary);font-size:12px}
+.seed-card.locked {padding-bottom:28px}
+.seed-card .seed-tag.fest {white-space:normal;line-height:1.4}
+.prop-btn.buy {white-space:nowrap}
