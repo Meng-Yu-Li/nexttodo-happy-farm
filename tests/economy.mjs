@@ -56,19 +56,41 @@ assert.deepEqual(g.settleEvents(b,now+5000).state,b);
 assert.equal(g.shovel(b,0).state.events.length,0);
 console.log('Economy, migration, offline harvest, events, SVG OK');
 const evening=new Date(2026,11,31,23,59,59).getTime();
-let w=g.defaultState(evening);
-for(let i=0;i<30;i++)w=g.buyProp(w,'water2',evening).state;
+let w={...g.defaultState(evening),coins:10000};
+// 道具水 / 化肥：每天各 10 个上限，各自独立计数
+for(let i=0;i<10;i++)w=g.buyProp(w,'water2',evening).state;
+for(let i=0;i<10;i++)w=g.buyProp(w,'fert1',evening).state;
+assert.equal(w.props.water2,10);assert.equal(w.props.fert1,10);
 w=g.normalizeState(JSON.parse(JSON.stringify(w)),evening);
-assert.equal(w.coins,70);
+assert.equal(w.props.water2,10);assert.equal(w.props.fert1,10);
 assert.equal(g.buyProp(w,'water2',evening).reason,'limit');
-assert.equal(g.buyProp(w,'fert1',evening).ok,true);
-assert.equal(g.buyProp(w,'water2',evening+1000).state.props.water2,31);
-const f=g.CROP_BY_ID.fx_newyear;
-// 限定种子按 4 小时计价，起价较高：单独给一个有钱的存档来验活动窗口，避免和金币不足混淆。
+assert.equal(g.buyProp(w,'fert1',evening).reason,'limit');
+assert.equal(g.propLeft(w,'water2',evening),0);assert.equal(g.propLeft(w,'fert1',evening),0);
+// 次日零点重置
+const nextDayW=g.buyProp(w,'water2',evening+1000);
+assert(nextDayW.ok);assert.equal(nextDayW.state.props.water2,11);assert.equal(g.propLeft(nextDayW.state,'water2',evening+1000),9);
+assert.equal(g.propLeft(nextDayW.state,'fert1',evening+1000),10);
+// 2.2.6 旧存档的 waterDay/waterBought 迁移进 propBought，按新上限截断
+const legacy=g.normalizeState(JSON.parse(JSON.stringify({...w,propDay:undefined,propBought:undefined,waterDay:g.localDay(evening),waterBought:7})),evening);
+assert.equal(g.propLeft(legacy,'water2',evening),3);assert.equal(g.propLeft(legacy,'fert1',evening),10);
+const legacyOld=g.normalizeState(JSON.parse(JSON.stringify({...w,propDay:undefined,propBought:undefined,waterDay:g.localDay(evening),waterBought:30})),evening);
+assert.equal(g.propLeft(legacyOld,'water2',evening),0);
+// 节日限定作物：每种每天最多 10 次，不同作物各自计数，次日重置
+const winterFest=new Date(2026,11,22,12,0,0).getTime();
+const f=g.CROP_BY_ID.fx_winter;
+assert.equal(g.plant(w,0,f.id,evening).reason,'season');
+let fl={...g.defaultState(winterFest),coins:100000,unlocked:12};
+for(let i=0;i<10;i++){const r=g.plant(fl,i,f.id,winterFest);assert(r.ok,'fest '+i);fl=r.state;}
+assert.equal(g.festLeft(fl,f.id,winterFest),0);
+assert.equal(g.plant(fl,10,f.id,winterFest).reason,'limit');
+assert(g.plant({...fl,plots:Array.from({length:12},()=>null)},0,'radish',winterFest).ok); // 普通作物不受限
+const nextDayF=g.plant({...fl,plots:Array.from({length:12},()=>null)},10,f.id,winterFest+86400000);
+assert(nextDayF.ok,'next day reset');assert.equal(g.festLeft(nextDayF.state,f.id,winterFest+86400000),9);
+// 节日限定种子（4 小时、100 金币）在活动窗口内可种
 const rich={...w,coins:100000};
 assert.equal(g.plant(rich,0,f.id,evening).reason,'season');
-assert(g.plant(rich,0,f.id,evening+1000).ok);
-assert.equal(g.plant(w,0,f.id,evening+1000).reason,'coins');
+assert(g.plant(rich,0,f.id,winterFest).ok);
+assert.equal(g.plant({...rich,coins:50},0,f.id,winterFest).reason,'coins');
 for(const c of all.filter(c=>c.tier==='short'&&[1,10,20,30,40,50,60].includes(c.level)))console.log(c.level,mins(c),net(c),rate(c)*60);
 assert.equal(all.filter(c=>c.tag==='free').length,1);
 assert.equal(all.find(c=>c.tag==='free').nameZh,'狗尾草');

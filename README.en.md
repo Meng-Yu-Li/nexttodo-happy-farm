@@ -8,4 +8,4 @@ Grow 146 crops across twelve plots in NextTodo. Your farm is saved locally and g
 2. Tap a plot to choose seeds. Fast crops earn more per hour, slow crops earn more per harvest, and idle crops suit longer breaks. Foxtail grass is free.
 3. Water and harvest your crops. Purchased items go into inventory. Tap Water again to use rich water. Fertilizer saves up to one hour and leaves at least one minute.
 4. Tap Harvested to see your collection. Every 100 harvests grant one mastery level up to level 10. Harvest counts continue after that. Each level up to 60 unlocks two standard crops, plus one idle crop every five levels. Festival seeds appear only during their events. Plant during the event at any level.
-5. Rich water costs 1 coin per bottle, limited to 30 purchases per local day. Permanent sprinklers cost 100000 coins per plot.
+5. Rich water and fertilizer are each limited to 10 purchases per local day (resets at local midnight). Rich water costs 1 coin per bottle. Permanent sprinklers cost 100000 coins per plot.

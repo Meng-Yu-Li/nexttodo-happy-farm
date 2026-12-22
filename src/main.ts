@@ -1,5 +1,5 @@
 import symbols from "../assets/icons.svg?raw";
-import { shop, localDay, waterLeft, WATER_LIMIT, FESTIVALS } from "./game";
+import { shop, localDay, FESTIVALS, DAILY_PROP_LIMITS, FEST_DAILY_LIMIT, festLeft, propLeft } from "./game";
 
 // 固定调色板（作物/害虫/道具/土地用，与宿主主题无关）。
 // 用 rgb 整数构造而不是十六进制字面量，避免被宿主的固定色检查扫到。
@@ -398,7 +398,9 @@ function seedCards(gradeId: PlotGrade): string {
       const windowInfo = festival?.fixed ?? festival?.windows?.find(w=>w.y===new Date().getFullYear());
       const period = windowInfo ? `${windowInfo.m}/${windowInfo.d} ${t(`起 · ${windowInfo.days} 天`,`· ${windowInfo.days} days`)}` : "";
       const status = t("开放中","In season");
-      const poor = !locked && farm.coins < def.cost;
+      const festRemaining = def.fest ? festLeft(farm, def.id) : 0;
+      const festSoldOut = def.fest && festRemaining <= 0;
+      const poor = !locked && (farm.coins < def.cost || festSoldOut);
       const effMs = growTimeMs(def, gradeId);
       const sell = Math.round(def.price * plotGradeSafe(gradeId).yieldMult);
       return `<button class="seed-card c-${def.id}${locked ? " locked" : ""}${poor ? " poor" : ""}"
@@ -413,6 +415,7 @@ function seedCards(gradeId: PlotGrade): string {
       ${period ? `<span class="seed-meta">${period}</span>`:""}
       <span class="seed-meta">${!def.tag || def.tag==="idle" ? `Lv.${def.level} · ` : ""}${esc(formatDuration(effMs, lang))} · ${def.xp>0?`+${def.xp} ${esc(t("经验","XP"))}`:esc(t("不给经验","No XP"))}</span>
       <span class="seed-sell">${def.tier==="short"?t("短季 · ","Fast · "):def.tier==="long"?t("长季 · ","Slow · "):""}${esc(t(`成熟可卖 ${sell} 金币`, `sells for ${sell}`))}</span>
+      ${def.fest ? `<span class="seed-meta seed-fest-limit${festRemaining<=0?" zero":""}">${esc(t(`今日还可种 ${festRemaining}/${FEST_DAILY_LIMIT}`, `${festRemaining}/${FEST_DAILY_LIMIT} left today`))}</span>` : ""}
       ${def.tag === "free" ? `<span class="seed-free-note">${icon("ui-gift")} ${esc(t("保底作物：免费种、30 秒收 2 金币，只够救急，别指望靠它赚钱", "Bailout crop: free seed, 2 coins per 30s — emergency only"))}</span>` : ""}
       ${locked ? `<span class="seed-lockbar">${icon("ui-lock")} ${esc(t(`未解锁 · Lv.${def.level}`, `Locked · Lv.${def.level}`))}</span>` : ""}
     </button>`;
@@ -591,8 +594,9 @@ function renderPropsSheet(): string {
       <p class="sheet-sub"><span>${esc(t("买道具入库存；点「使用」再点菜地上的一块地", "Buy into stock; tap Use, then tap a plot"))}</span><b>${icon("ui-coin")} ${farm.coins}</b></p>
       <div class="prop-list">
         ${shop(levelInfo(farm.xp).level).map((pr) => {
-          const remaining = waterLeft(farm);
-          const soldOut = pr.id==="water2" && !remaining;
+          const limit = DAILY_PROP_LIMITS[pr.id as PropId];
+          const remaining = limit ? propLeft(farm, pr.id as PropId) : 0;
+          const soldOut = !!limit && remaining <= 0;
           const stock = farm.props?.[pr.id as PropId] ?? 0;
           const name = esc(cropName({ nameZh: pr.nameZh, nameEn: pr.nameEn } as CropDef, lang));
           const useBtn =
@@ -603,7 +607,7 @@ function renderPropsSheet(): string {
             <span class="prop-emoji" aria-hidden="true">${icon("prop-"+pr.id)}</span>
             <span class="prop-body">
               <span class="prop-name">${name}<span class="prop-stock">${esc(t(`持有 ${stock}`, `×${stock}`))}</span></span>
-              ${pr.id==="water2" ? `<strong class="daily-limit">${t(`今日还可买 ${remaining}/${WATER_LIMIT} 瓶 · 零点重置`,`${remaining}/${WATER_LIMIT} left · resets at midnight`)}</strong>`:""}
+              ${limit ? `<strong class="daily-limit">${pr.id==="water2" ? t(`今日还可买 ${remaining}/${limit} 瓶 · 零点重置`,`${remaining}/${limit} left · resets at midnight`) : t(`今日还可买 ${remaining}/${limit} 袋 · 零点重置`,`${remaining}/${limit} left · resets at midnight`)}</strong>`:""}
               <span class="prop-desc">${esc(lang === "en" ? pr.descEn : pr.descZh)}</span>
             </span>
             <span class="prop-act">
@@ -731,7 +735,7 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
     if (!id || !PROPS.some((pr) => pr.id === id)) return;
     const res = buyProp(farm, id);
     if (!res.ok) {
-      if (res.reason === "limit") showToast(t("今日道具水已达限购数量","Daily water limit reached"));
+      if (res.reason === "limit") showToast(t(`今日${propNameZh(id)}已达限购数量（每天 10 个）`, `Daily ${propNameZh(id)} limit reached (10 per day)`));
       if (res.reason === "coins") showToast(t("金币不够买这个道具", "Not enough coins for this item"));
       return;
     }
@@ -769,6 +773,7 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
     const now = Date.now();
     let plantedCount = 0;
     let broke = false;
+    let limited = false;
     for (let i = 0; i < farm.unlocked; i++) {
       if (farm.plots[i]) continue;
       const res = plant(farm, i, lastCropId, now);
@@ -777,7 +782,10 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
         plantedCount++;
       } else if (res.reason === "coins") {
         broke = true;
-      } else if (res.reason==="season") {showToast(t("活动已结束，请选择其他种子","Out of season. Choose another seed."));return;} else if (res.reason === "level") {
+      } else if (res.reason==="season") {showToast(t("活动已结束，请选择其他种子","Out of season. Choose another seed."));return;} else if (res.reason === "limit") {
+        limited = true;
+        break;
+      } else if (res.reason === "level") {
         showToast(t(`Lv.${res.def.level} 才能种${levelName(res.def)}`, `${levelName(res.def)} unlocks at Lv.${res.def.level}`));
         return;
       }
@@ -788,14 +796,14 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
       haptic(10);
       showToast(
         t(
-          `一键种下 ${plantedCount} 块${levelName(def)}${broke ? "，剩下的金币不够啦" : ""}`,
-          `Planted ${plantedCount} plots of ${levelName(def)}${broke ? " — ran out of coins" : ""}`,
+          `一键种下 ${plantedCount} 块${levelName(def)}${limited ? `，今日上限 ${FEST_DAILY_LIMIT} 次已用完` : broke ? "，剩下的金币不够啦" : ""}`,
+          `Planted ${plantedCount} plots of ${levelName(def)}${limited ? ` — daily limit ${FEST_DAILY_LIMIT} reached` : broke ? " — ran out of coins" : ""}`,
         ),
         "gold",
         2400,
       );
     } else {
-      showToast(t(broke ? "金币不够买种子啦" : "没有空地可以种哦", broke ? "Not enough coins" : "No empty plots"));
+      showToast(t(limited ? `今日${levelName(def)}已达种植上限（每天 ${FEST_DAILY_LIMIT} 次）` : broke ? "金币不够买种子啦" : "没有空地可以种哦", limited ? `Daily limit for ${levelName(def)} reached (${FEST_DAILY_LIMIT} per day)` : broke ? "Not enough coins" : "No empty plots"));
     }
     return;
   }
@@ -950,7 +958,7 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
     const res = plant(farm, picker, cropId, now);
     if (!res.ok) {
       if (res.reason === "coins") showToast(t("金币不够啦，先收获攒点金币", "Not enough coins"));
-      else if (res.reason==="season") {showToast(t("活动已结束，请选择其他种子","Out of season. Choose another seed."));return;} else if (res.reason === "level") showToast(t(`Lv.${res.def.level} 才能种${levelName(res.def)}`, `${levelName(res.def)} unlocks at Lv.${res.def.level}`));
+      else if (res.reason==="season") {showToast(t("活动已结束，请选择其他种子","Out of season. Choose another seed."));return;} else if (res.reason === "limit") {showToast(t(`今日${levelName(res.def)}已达种植上限（每天 ${FEST_DAILY_LIMIT} 次）`, `Daily limit for ${levelName(res.def)} reached (${FEST_DAILY_LIMIT} per day)`));return;} else if (res.reason === "level") showToast(t(`Lv.${res.def.level} 才能种${levelName(res.def)}`, `${levelName(res.def)} unlocks at Lv.${res.def.level}`));
       return;
     }
     farm = res.state;
@@ -975,7 +983,9 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
     if (!cropId || !(cropId in CROP_BY_ID)) return;
     const res = plant(farm, index, cropId, now);
     if (!res.ok) {
-      if (res.reason==="season") {showToast(t("活动已结束，请选择其他种子","Out of season. Choose another seed."));return;} else if (res.reason === "level") {
+      if (res.reason==="season") {showToast(t("活动已结束，请选择其他种子","Out of season. Choose another seed."));return;} else if (res.reason === "limit") {
+        showToast(t(`今日${levelName(res.def)}已达种植上限（每天 ${FEST_DAILY_LIMIT} 次）`, `Daily limit for ${levelName(res.def)} reached (${FEST_DAILY_LIMIT} per day)`));return;
+      } else if (res.reason === "level") {
         showToast(t(`Lv.${res.def.level} 才能种${levelName(res.def)}，先收获攒点经验吧`, `${levelName(res.def)} unlocks at Lv.${res.def.level}`));
       } else if (res.reason === "coins") {
         showToast(t(`金币不够，${levelName(res.def)}种子要 ${res.def.cost} 金币`, `Not enough coins — ${levelName(res.def)} seeds cost ${res.def.cost}`));

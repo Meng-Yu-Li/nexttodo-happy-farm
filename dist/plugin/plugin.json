@@ -1,0 +1,41 @@
+{
+  "name": {
+    "zh": "开心农场",
+    "en": "Happy Farm"
+  },
+  "description": {
+    "zh": "种菜浇水收金币：146 种作物、节日限定、害虫标本与随机事件",
+    "en": "Plant, water, harvest: 146 crops, festival seeds, pest specimens and events"
+  },
+  "author": {
+    "name": "Meng-Yu-Li"
+  },
+  "version": "2.2.7",
+  "api": "1.3",
+  "categories": [
+    "view"
+  ],
+  "icon": "icon.svg",
+  "screenshots": [
+    "screenshots/phone-farm.png",
+    "screenshots/phone-seeds.png",
+    "screenshots/phone-stats.png",
+    "screenshots/phone-props.png",
+    "screenshots/desktop-farm.png"
+  ],
+  "screens": [
+    "phone",
+    "computer"
+  ],
+  "pages": [
+    {
+      "id": "farm",
+      "title": {
+        "zh": "开心农场",
+        "en": "Farm"
+      },
+      "icon": "icon.svg",
+      "file": "index.html"
+    }
+  ]
+}

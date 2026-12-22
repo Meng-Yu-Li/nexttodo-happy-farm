@@ -1043,6 +1043,15 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.seed-fest-limit {
+  color: var(--nt-warn);
+  font-weight: 700;
+}
+
+.seed-fest-limit.zero {
+  color: var(--nt-error);
+}
+
 .seed-sell {
   font-size: 10.5px;
   color: var(--nt-primary);

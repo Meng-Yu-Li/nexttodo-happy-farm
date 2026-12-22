@@ -2,7 +2,7 @@
   "name": "nexttodo-plugin-happy-farm",
   "private": true,
   "type": "module",
-  "version": "2.2.6",
+  "version": "2.2.7",
   "scripts": {
     "dev": "nexttodo-plugin dev",
     "build": "tsc && nexttodo-plugin build",

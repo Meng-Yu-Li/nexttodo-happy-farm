@@ -531,27 +531,47 @@ export type ApplyPropResult =
   | { ok: true; state: FarmState; prop: PropDef; sprayGold?: number; sprayBug?: BugDef | null }
   | { ok: false; reason: "locked" | "empty" | "mature" | "dup" | "coins" | "unknown" | "noevent" | "stock"; prop?: PropDef };
 
-export const WATER_LIMIT = 30;
+export const WATER_LIMIT = 10;
+export const FERT_LIMIT = 10;
+/** 每日限购道具：道具水和化肥每天各 10 个，零点（设备本地自然日）重置。 */
+export const DAILY_PROP_LIMITS: Partial<Record<PropId, number>> = { water2: WATER_LIMIT, fert1: FERT_LIMIT };
 export function localDay(now = Date.now()) {
   const d = new Date(now);
   return [d.getFullYear(),d.getMonth()+1,d.getDate()].join("-");
 }
+export function propLeft(state: FarmState, propId: PropId, now = Date.now()) {
+  const limit = DAILY_PROP_LIMITS[propId];
+  if (!limit) return Infinity;
+  const bought = state.propDay === localDay(now) ? state.propBought?.[propId as "water2" | "fert1"] ?? 0 : 0;
+  return Math.max(0, limit - bought);
+}
 export function waterLeft(state: FarmState, now = Date.now()) {
-  return WATER_LIMIT - (state.waterDay === localDay(now) ? state.waterBought ?? 0 : 0);
+  return propLeft(state, "water2", now);
+}
+
+/** 节日限定作物：每种每天最多种 10 次，零点重置。 */
+export const FEST_DAILY_LIMIT = 10;
+export function festLeft(state: FarmState, cropId: string, now = Date.now()) {
+  const used = state.festDay === localDay(now) ? state.festPlanted?.[cropId] ?? 0 : 0;
+  return Math.max(0, FEST_DAILY_LIMIT - used);
 }
 
 /** 购买道具：金币扣款，入库存（不进入定向模式）。 */
 export function buyProp(state: FarmState, propId: string, now = Date.now()): { ok: true; state: FarmState; prop: PropDef } | { ok: false; reason: "unknown" | "coins" | "limit" } {
   const prop = shop(levelInfo(state.xp).level).find((pr) => pr.id === propId);
   if (!prop) return { ok: false, reason: "unknown" };
-  const left = waterLeft(state,now);
-  if (prop.id === "water2" && left <= 0) return {ok:false,reason:"limit"};
+  const id = prop.id as PropId;
+  const limit = DAILY_PROP_LIMITS[id];
+  const left = limit ? propLeft(state, id, now) : Infinity;
+  if (left <= 0) return {ok:false,reason:"limit"};
   if (state.coins < prop.cost) return { ok: false, reason: "coins" };
   const props = { ...(state.props ?? {}) };
-  const id = prop.id as PropId;
   props[id] = (props[id] ?? 0) + 1;
-  return { ok: true, prop, state: { ...state, coins: state.coins - prop.cost, props,
-    ...(id==="water2" ? {waterDay:localDay(now),waterBought:WATER_LIMIT-left+1} : {}) } };
+  const today = localDay(now);
+  const propBought = limit
+    ? { ...(state.propDay === today ? state.propBought ?? {} : {}), [id]: (state.propDay === today ? state.propBought?.[id as "water2" | "fert1"] ?? 0 : 0) + 1 }
+    : state.propBought;
+  return { ok: true, prop, state: { ...state, coins: state.coins - prop.cost, props, propDay: today, propBought } };
 }
 
 /** 使用库存道具：不扣金币，消耗 1 个。 */
@@ -874,8 +894,15 @@ export interface FarmState {
   grades: PlotGrade[];
   /** 每块地是否已装自动喷灌（种下即自动浇水）。 */
   sprinklers: boolean[];
+  /** 旧版字段：2.2.6 及以前只记道具水的当日购买数，读取时迁移进 propBought。 */
   waterDay?: string;
   waterBought?: number;
+  /** 限购道具的当日购买数：道具水 / 化肥，按设备本地自然日重置。 */
+  propDay?: string;
+  propBought?: Partial<Record<"water2" | "fert1", number>>;
+  /** 节日限定作物的当日种植数：cropId → 次数，按设备本地自然日重置。 */
+  festDay?: string;
+  festPlanted?: Record<string, number>;
   /** 道具库存：购买入库存，使用时消耗。 */
   props: Partial<Record<PropId, number>>;
   /** 当前进行中的持续事件（干旱 / 害虫）。 */
@@ -988,10 +1015,32 @@ export function normalizeState(raw: unknown, now = Date.now()): FarmState {
     const n = toNonNegativeInt(rawProps[pr.id], 0);
     if (n > 0) props[pr.id] = n;
   }
+  const today = localDay(now);
+  const rawBought = obj.propBought && typeof obj.propBought === "object" && !Array.isArray(obj.propBought) ? (obj.propBought as Record<string, unknown>) : {};
+  const propBought: Partial<Record<"water2" | "fert1", number>> = {};
+  if (obj.propDay === today) {
+    for (const k of ["water2", "fert1"] as const) {
+      const n = Math.min(DAILY_PROP_LIMITS[k]!, toNonNegativeInt(rawBought[k], 0));
+      if (n > 0) propBought[k] = n;
+    }
+  } else if (obj.waterDay === today) {
+    // 2.2.6 及以前的存档只有 waterDay/waterBought，按旧上限截断后转成新计数。
+    const n = Math.min(WATER_LIMIT, toNonNegativeInt(obj.waterBought, 0));
+    if (n > 0) propBought.water2 = n;
+  }
+  const rawFest = obj.festPlanted && typeof obj.festPlanted === "object" && !Array.isArray(obj.festPlanted) ? (obj.festPlanted as Record<string, unknown>) : {};
+  const festPlanted: Record<string, number> = {};
+  if (obj.festDay === today) {
+    for (const [k, v] of Object.entries(rawFest)) {
+      if (!CROP_BY_ID[k]?.fest) continue;
+      const n = Math.min(FEST_DAILY_LIMIT, toNonNegativeInt(v, 0));
+      if (n > 0) festPlanted[k] = n;
+    }
+  }
   return {
     version: 6,
-    waterDay: localDay(now),
-    waterBought: obj.waterDay===localDay(now)?Math.min(WATER_LIMIT,toNonNegativeInt(obj.waterBought,0)):0,
+    propDay: today, propBought,
+    festDay: today, festPlanted,
     coins: toNonNegativeInt(obj.coins, 30)+compensation,
     xp: toNonNegativeInt(obj.xp, 0),
     unlocked,
@@ -1099,9 +1148,10 @@ export function formatDuration(ms: number, lang: Lang): string {
 
 export function plant(state: FarmState, index: number, cropId: CropId, now = Date.now()):
   | { ok: true; state: FarmState; def: CropDef }
-  | { ok: false; reason: "locked" | "occupied" | "level" | "season" | "coins"; def: CropDef } {
+  | { ok: false; reason: "locked" | "occupied" | "level" | "season" | "coins" | "limit"; def: CropDef } {
   const def = Object.hasOwn(CROP_BY_ID,cropId) ? CROP_BY_ID[cropId]! : CROP_BY_ID.weeds!;
   if (def.fest && !festivalActive(def.fest,now)) return {ok:false, reason:"season",def};
+  if (def.fest && festLeft(state, def.id, now) <= 0) return {ok:false, reason:"limit",def};
   if (index < 0 || index >= PLOT_COUNT || index >= state.unlocked) return { ok: false, reason: "locked", def };
   if (state.plots[index]) return { ok: false, reason: "occupied", def };
   if (!def.fest && levelInfo(state.xp).level < def.level) return { ok: false, reason: "level", def };
@@ -1110,6 +1160,10 @@ export function plant(state: FarmState, index: number, cropId: CropId, now = Dat
   const autoWater = state.sprinklers[index] === true;
   const baseReady = now + growTimeMs(def, state.grades[index] ?? 0);
   plots[index] = { crop: def.id, plantedAt: now, readyAt: autoWater ? baseReady - Math.round(def.growMs * 0.05) : baseReady, watered: autoWater };
+  const today = localDay(now);
+  const festFields = def.fest
+    ? { festDay: today, festPlanted: { ...(state.festDay === today ? state.festPlanted ?? {} : {}), [def.id]: (state.festDay === today ? state.festPlanted?.[def.id] ?? 0 : 0) + 1 } }
+    : {};
   return {
     ok: true,
     def,
@@ -1117,6 +1171,7 @@ export function plant(state: FarmState, index: number, cropId: CropId, now = Dat
       ...state,
       coins: state.coins - def.cost,
       plots,
+      ...festFields,
       stats: { ...state.stats, planted: state.stats.planted + 1 },
     },
   };
