@@ -106,6 +106,7 @@ assert(!tabTexts.some(t=>/全部|已解锁|未解锁/.test(t)));assert(tabTexts.
 assert.equal(await p.locator('.dex-tab[data-filter="all"]').count(),0);
 assert.equal(await p.locator('.dex-tab.active').getAttribute('data-filter'),'unlocked');
 const unlocked=await p.locator('.dex-card').count();
+assert.equal(unlocked,20); // 与农场统计「作物收集 20/158」同口径，只算实际收获过的
 assert(unlocked>0&&unlocked<158);assert.equal(await p.locator('.dex-card.locked').count(),0);
 assert.match(await p.locator('.dex-tab[data-filter="unlocked"]').innerText(),new RegExp('^已点亮\\s*'+unlocked+'$'));
 assert.match(await p.locator('.dex-tab[data-filter="locked"]').innerText(),new RegExp('^未点亮\\s*'+(158-unlocked)+'$'));
@@ -114,7 +115,7 @@ await p.locator('.dex-tab[data-filter="locked"]').click();
 assert.equal(await p.locator('.dex-card').count(),158-unlocked);assert.equal(await p.locator('.dex-card:not(.locked)').count(),0);
 assert.match(await p.locator('.dex-card.locked .dex-pic').first().evaluate(el=>getComputedStyle(el).filter),/grayscale/);
 await shot('phone-dex-unlit');
-assert.match(await p.locator('.dex-card').filter({hasText:/Lv\.\d+ · 未种过/}).first().innerText(),/未种过/);
+assert.match(await p.locator('.dex-card').filter({hasText:/Lv\.\d+ · 未收获/}).first().innerText(),/未收获/);
 const unlitNames=await p.locator('.dex-card .dex-name').allInnerTexts();
 assert.equal(unlitNames[0],'狗尾草');
 const firstFest=unlitNames.indexOf('圣诞树'),firstFlower=unlitNames.indexOf('正月梅花');

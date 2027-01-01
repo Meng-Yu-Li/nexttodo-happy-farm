@@ -278,30 +278,34 @@ for(const seed of all.filter(c=>c.fest)){
  assert.equal(g.plant(fresh,0,seed.id,start+info.days*86400000).reason,'season');
  assert(g.harvest(planted.state,0,start+10*86400000).ok);
 }
-// 图鉴点亮：只要种过就永久点亮（包含只种过还没收的；铲掉不熄灭；旧存档回填）
+// 图鉴点亮：实际收获过一次才点亮（与农场统计的作物收集同口径；只种未收/中途铲掉不点亮）
 {
  const base={...g.defaultState(now),coins:1000000,xp:200000};
- assert.deepEqual(base.grownCrops,[]);
+ assert.equal(base.grownCrops,undefined);
+ assert(!g.cropHarvested(base,g.CROP_BY_ID.radish));
  const planted=g.plant(base,0,'radish',now);assert(planted.ok);
- assert(planted.state.grownCrops.includes('radish'));
- assert(g.cropGrown(planted.state,g.CROP_BY_ID.radish));
+ assert(!g.cropHarvested(planted.state,g.CROP_BY_ID.radish));
  const shoveled=g.shovel(planted.state,0);assert(shoveled.ok);
- assert(g.cropGrown(shoveled.state,g.CROP_BY_ID.radish));
+ assert(!g.cropHarvested(shoveled.state,g.CROP_BY_ID.radish));
  const harvested=g.harvest(planted.state,0,planted.state.plots[0].readyAt,()=>1);assert(harvested.ok);
- assert(g.cropGrown(harvested.result.state,g.CROP_BY_ID.radish));
- // 旧存档无 grownCrops：按历史收获与当前在田作物回填
+ assert(g.cropHarvested(harvested.result.state,g.CROP_BY_ID.radish));
+ // 旧存档里的 grownCrops 不再作为点亮依据：只保留真实收获记录
  const legacy=JSON.parse(JSON.stringify(g.defaultState(now)));
- delete legacy.grownCrops;legacy.stats.perCrop={radish:{harvests:2,big:0}};
+ legacy.grownCrops=['bokchoy'];legacy.stats.perCrop={radish:{harvests:2,big:0}};
  legacy.plots[0]={crop:'bokchoy',plantedAt:now,readyAt:now+600000,watered:false};
  const norm=g.normalizeState(legacy,now);
- assert(norm.grownCrops.includes('radish'));assert(norm.grownCrops.includes('bokchoy'));
- assert(!norm.grownCrops.includes('weeds'));
- // 已种过的花神：即使未解锁也不影响图鉴点亮（花神本身已解锁时可种）
+ assert(g.cropHarvested(norm,g.CROP_BY_ID.radish));
+ assert(!g.cropHarvested(norm,g.CROP_BY_ID.bokchoy));
+ assert(!g.cropHarvested(norm,g.CROP_BY_ID.weeds));
+ assert.equal(norm.grownCrops,undefined);
+ // 花神同样要实际收获后才点亮
  const actDay=(d)=>new Date(2027,0,d,10,0,0).getTime();
  let fs=g.defaultState(actDay(1));
  for(let d=1;d<=10;d++)fs=g.recordActivity(fs,actDay(d),0);
  const fp=g.plant({...fs,coins:1000000},0,'god_plum',actDay(10));assert(fp.ok);
- assert(g.cropGrown(fp.state,g.CROP_BY_ID.god_plum));
+ assert(!g.cropHarvested(fp.state,g.CROP_BY_ID.god_plum));
+ const fh=g.harvest(fp.state,0,fp.state.plots[0].readyAt,()=>1);assert(fh.ok);
+ assert(g.cropHarvested(fh.result.state,g.CROP_BY_ID.god_plum));
 }
 // 十二花神：每月活跃 10 天解锁当月花神（永久保留），动态缩放且与短季/挂机保持梯度
 {
@@ -384,6 +388,19 @@ assert.equal(g.normalizeState(migrated,now).coins,migrated.coins);
  const savedNext={...g.defaultState(t0),nextEventAt:t0+300000};
  assert.equal(g.normalizeState(savedNext,t0).nextEventAt,t0+300000);
  assert.equal(g.normalizeState({...g.defaultState(t0),nextEventAt:t0+g.EVENT_INTERVAL_MS+1},t0).nextEventAt,undefined);
+ // 离线期间已到点的旧日程不再补触发
+ assert.equal(g.normalizeState({...g.defaultState(t0),nextEventAt:t0-1},t0).nextEventAt,undefined);
+ // 过期事件清理：未到期保留，到期移除；过期干旱先结算 10 分钟影响再移除
+ const evPlot=g.plant({...g.defaultState(t0),coins:1000},0,'radish',t0).state;
+ const activeEv={...evPlot,events:[{i:0,kind:'pest',startAt:t0,at:t0,bug:'aphid'}]};
+ assert.equal(g.pruneEvents(activeEv,t0+g.EVENT_DURATION_MS-1).dropped,false);
+ const expiredEv=g.pruneEvents(activeEv,t0+g.EVENT_DURATION_MS);
+ assert(expiredEv.dropped);assert.equal(expiredEv.state.events.length,0);
+ const dry={...evPlot,events:[{i:0,kind:'drought',startAt:t0,at:t0}]};
+ const dried=g.settleEvents(dry,t0+3600000);
+ assert.equal(dried.state.plots[0].readyAt,evPlot.plots[0].readyAt+g.EVENT_DURATION_MS);
+ const cleaned=g.pruneEvents(dried.state,t0+3600000);
+ assert(cleaned.dropped);assert.equal(cleaned.state.events.length,0);
  // 无起止时间的异常事件读档时丢弃；只有 at 的旧事件保留
  const pp=g.plant({...g.defaultState(t0),coins:1000},0,'radish',t0).state;
  assert.equal(g.normalizeState({...pp,events:[{i:0,kind:'drought'}]},t0).events.length,0);

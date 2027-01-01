@@ -328,9 +328,9 @@ export function cropLevel(def: CropDef, accountLevel: number): number {
 export function flowerUnlocked(state: FarmState, def: CropDef): boolean {
   return Boolean(def.flower && (state.flowersUnlocked ?? []).includes(def.id));
 }
-/** 图鉴点亮依据：只要种过就永久点亮（旧存档由 normalizeState 用收获记录与在田作物回填）。 */
-export function cropGrown(state: FarmState, def: CropDef): boolean {
-  return (state.grownCrops ?? []).includes(def.id);
+/** 图鉴点亮依据：实际收获过一次才永久点亮，与农场统计的「作物收集」口径一致。 */
+export function cropHarvested(state: FarmState, def: CropDef): boolean {
+  return (state.stats.perCrop[def.id]?.harvests ?? 0) > 0;
 }
 function unlockFlowerForMonth(state: FarmState, month: number): FarmState {
   const def = CROPS.find((c) => c.flower === month);
@@ -427,6 +427,18 @@ export function settleEvents(state: FarmState, now: number): { state: FarmState;
   });
   if (!changed) return { state, changed: false };
   return { state: { ...state, plots, events }, changed: true };
+}
+
+/** 移除已过期或地块已空的灾害；只改事件列表，不结算时长。 */
+export function pruneEvents(state: FarmState, now: number): { state: FarmState; dropped: boolean } {
+  const evs = state.events ?? [];
+  if (!evs.length) return { state, dropped: false };
+  const kept = evs.filter((ev) => {
+    const start = ev.startAt ?? ev.at ?? now;
+    return Boolean(state.plots[ev.i]) && now - start < EVENT_DURATION_MS;
+  });
+  if (kept.length === evs.length) return { state, dropped: false };
+  return { state: { ...state, events: kept }, dropped: true };
 }
 
 export interface FestWindow {
@@ -1174,8 +1186,6 @@ export interface FarmState {
   festPlanted?: Record<string, number>;
   /** 已永久解锁的十二花神作物 id（每月活跃 10 天解锁当月花神）。 */
   flowersUnlocked?: string[];
-  /** 种过的作物 id（只要种过就点亮图鉴，后续铲掉/收获都不熄灭）。 */
-  grownCrops?: string[];
   /** 道具库存：购买入库存，使用时消耗。 */
   props: Partial<Record<PropId, number>>;
   /** 当前进行中的持续事件（干旱 / 害虫）。 */
@@ -1199,7 +1209,6 @@ export function defaultState(now = Date.now()): FarmState {
     grades: Array.from({ length: PLOT_COUNT }, () => 0 as PlotGrade),
     events: [],
     flowersUnlocked: [],
-    grownCrops: [],
     stats: { planted: 0, watered: 0, harvested: 0, bigHarvests: 0, perCrop: {} },
     activity: defaultActivity(),
     createdAt: now,
@@ -1291,8 +1300,11 @@ export function normalizeState(raw: unknown, now = Date.now()): FarmState {
     typeof obj.nextEventAt === "number" && Number.isFinite(obj.nextEventAt) && obj.nextEventAt > 0
       ? obj.nextEventAt
       : undefined;
+  // 只保留未来的调度时间：离线期间已到点的旧日程不再补触发，避免一打开就弹旧事件提示
   const nextEventAt =
-    rawNextEventAt !== undefined && rawNextEventAt <= now + EVENT_INTERVAL_MS ? rawNextEventAt : undefined;
+    rawNextEventAt !== undefined && rawNextEventAt > now && rawNextEventAt <= now + EVENT_INTERVAL_MS
+      ? rawNextEventAt
+      : undefined;
   const events: PlotEvent[] = [];
   for (const ev of rawEvents) {
     if (!ev || typeof ev !== "object") continue;
@@ -1345,19 +1357,12 @@ export function normalizeState(raw: unknown, now = Date.now()): FarmState {
       rawFlowers.filter((k): k is string => typeof k === "string" && Boolean(CROP_BY_ID[k]?.flower)),
     ),
   ];
-  const rawGrown = Array.isArray(obj.grownCrops) ? obj.grownCrops : [];
-  const grownSet = new Set(rawGrown.filter((k): k is string => typeof k === "string" && Object.hasOwn(CROP_BY_ID, k)));
-  // 旧存档没有 grownCrops：用历史收获记录和当前在田作物回填「种过」。
-  for (const [id, v] of Object.entries(perCrop)) if (v.harvests > 0) grownSet.add(id);
-  for (const pl of plots) if (pl) grownSet.add(pl.crop);
-  const grownCrops = [...grownSet];
   const activity = normalizeActivity(obj.activity);
   let state: FarmState = {
     version: 6,
     propDay: today, propBought,
     festDay: today, festPlanted,
     flowersUnlocked,
-    grownCrops,
     coins: toNonNegativeInt(obj.coins, 30)+compensation,
     xp: toNonNegativeInt(obj.xp, 0),
     unlocked,
@@ -1496,8 +1501,6 @@ export function plant(state: FarmState, index: number, cropId: CropId, now = Dat
   const eventFields = def.fest || def.flower
     ? { festDay: today, festPlanted: { ...(state.festDay === today ? state.festPlanted ?? {} : {}), [def.id]: (state.festDay === today ? state.festPlanted?.[def.id] ?? 0 : 0) + 1 } }
     : {};
-  const grown = state.grownCrops ?? [];
-  const grownCrops = grown.includes(def.id) ? grown : [...grown, def.id];
   return {
     ok: true,
     def,
@@ -1506,7 +1509,6 @@ export function plant(state: FarmState, index: number, cropId: CropId, now = Dat
       coins: state.coins - cost,
       plots,
       ...eventFields,
-      grownCrops,
       stats: { ...state.stats, planted: state.stats.planted + 1 },
     },
   };

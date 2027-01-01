@@ -1,6 +1,6 @@
 import symbols from "../assets/icons.svg?raw";
 import { CROP_ART } from "./cropArt";
-import { shop, localDay, FESTIVALS, DAILY_PROP_LIMITS, FEST_DAILY_LIMIT, festLeft, propLeft, cropCost, cropPrice, cropXp, cropLevel, flowerUnlocked, cropGrown, activeMonthDays, FLOWER_REQUIRED_DAYS } from "./game";
+import { shop, localDay, FESTIVALS, DAILY_PROP_LIMITS, FEST_DAILY_LIMIT, festLeft, propLeft, cropCost, cropPrice, cropXp, cropLevel, flowerUnlocked, cropHarvested, activeMonthDays, FLOWER_REQUIRED_DAYS } from "./game";
 
 // 固定调色板（作物/害虫/道具/土地用，与宿主主题无关）。
 // 用 rgb 整数构造而不是十六进制字面量，避免被宿主的固定色检查扫到。
@@ -70,6 +70,7 @@ import {
   shovel,
   clearPest,
   settleEvents,
+  pruneEvents,
   festivalActive,
   activeFestivalWindow,
   activeFestivals,
@@ -814,10 +815,11 @@ let dexOpen = false;
 let dexFilter: DexFilter = "unlocked";
 let flowerRuleId: string | null = null;
 let pestSheetIndex: number | null = null;
+let droughtSheetIndex: number | null = null;
 
-/** 图鉴点亮只看「种过」：种下即点亮，收获/铲掉都不会再熄灭。 */
+/** 图鉴点亮只看「实际收获过」：与农场统计的作物收集保持同一口径。 */
 function dexCropLit(def: CropDef): boolean {
-  return cropGrown(farm, def);
+  return cropHarvested(farm, def);
 }
 
 function dexUnlockedCount(): number {
@@ -842,7 +844,7 @@ function dexCard(def: CropDef): string {
   } else if (def.fest) {
     meta = `${icon("ui-lock")} ${esc(t("节日限定", "Festival"))}`;
   } else if (levelInfo(farm.xp).level >= def.level) {
-    meta = `Lv.${def.level} · ${esc(t("未种过", "Not planted yet"))}`;
+    meta = `Lv.${def.level} · ${esc(t("未收获", "Not harvested yet"))}`;
   } else {
     meta = `${icon("ui-lock")} Lv.${def.level} ${esc(t("解锁", "unlocks"))}`;
   }
@@ -851,8 +853,8 @@ function dexCard(def: CropDef): string {
     ? ` data-action="flower-rule" data-crop="${def.id}" role="button" tabindex="0"`
     : ` role="listitem"`;
   const label = def.flower
-    ? `${name}，${ok ? t("已种过，已点亮", "Planted") : t("未种过", "Not planted yet")}，${t("点按查看花神规则与本月进度", "Tap for rules and monthly progress")}`
-    : `${name}，${ok ? t("已种过，已点亮", "Planted") : t("未种过", "Not planted yet")}`;
+    ? `${name}，${ok ? t("已收获过，已点亮", "Harvested") : t("还没收获过", "Not harvested yet")}，${t("点按查看花神规则与本月进度", "Tap for rules and monthly progress")}`
+    : `${name}，${ok ? t("已收获过，已点亮", "Harvested") : t("还没收获过", "Not harvested yet")}`;
   return `<div class="dex-card${ok ? "" : " locked"}${clickable ? " clickable" : ""}"${attrs} aria-label="${esc(label)}">
     <span class="dex-pic" aria-hidden="true">${icon(def.stages[2])}</span>
     <span class="dex-name">${esc(name)}</span>
@@ -884,9 +886,9 @@ function dexBody(): string {
   if (!list.length) {
     const msg =
       dexFilter === "locked"
-        ? t("已经全部种过啦！", "You've planted every crop!")
+        ? t("已经全部收获过啦！", "You've harvested every crop!")
         : dexFilter === "unlocked"
-          ? t("还没有种过的作物，先去种一茬吧", "Nothing planted yet — grow something first")
+          ? t("还没有收获过的作物，先去种一茬吧", "Nothing harvested yet — grow something first")
           : t("这里还没有作物", "No crops here yet");
     return `<p class="seed-empty">${esc(msg)}</p>`;
   }
@@ -926,7 +928,7 @@ function renderDexSheet(): string {
           .join("")}
       </div>
       <div data-dex-body>${dexBody()}</div>
-      <p class="dex-hint">${esc(t("只要种过就点亮图鉴（收获或铲掉都不会熄灭）；灰色 = 还没种过，不是等级不够。点十二花神卡片可查看解锁规则和当月上线进度。", "A crop lights up as soon as you plant it (harvesting or shoveling won't dim it); grey = never planted, not level-locked. Tap a Flower God card to see its rules and this month's progress."))}</p>
+      <p class="dex-hint">${esc(t("实际收获过一次就点亮图鉴（只种下还没收、或中途铲掉不点亮）；灰色 = 还没收获过，不是等级不够。点十二花神卡片可查看解锁规则和当月上线进度。", "A crop lights up once you actually harvest it (planting without harvesting, or shoveling, does not count); grey = never harvested, not level-locked. Tap a Flower God card to see its rules and this month's progress."))}</p>
     </section>
   </div>`;
 }
@@ -1122,6 +1124,39 @@ function renderPestSheet(): string {
   </div>`;
 }
 
+/** 点干旱图标后的快捷弹层：普通浇水（未浇过水）或蓄水桶解除，不再只弹说明确认框。 */
+function renderDroughtSheet(): string {
+  if (droughtSheetIndex === null) return "";
+  const index = droughtSheetIndex;
+  const ev = (farm.events ?? []).find((e) => e.i === index && e.kind === "drought");
+  const planted = farm.plots[index];
+  if (!ev || !planted) return "";
+  const def = CROP_BY_ID[planted.crop];
+  const name = def ? cropName(def, lang) : "";
+  const stock = farm.props?.droughtkit ?? 0;
+  const watered = planted.watered;
+  return `<div class="sheet-backdrop pest-sheet-backdrop drought-sheet-backdrop" data-action="close-drought">
+    <section class="sheet pest-sheet drought-sheet" role="dialog" aria-modal="true" aria-label="${esc(t("干旱了", "Drought"))}">
+      <div class="sheet-head">
+        <h2 class="sheet-title">${icon("ui-sun")} ${esc(t("干旱了！", "Drought!"))}</h2>
+        <button class="sheet-close" data-action="close-drought" aria-label="${esc(t("关闭", "Close"))}">✕</button>
+      </div>
+      <p class="pest-desc">${esc(t(`#${index + 1} 号地：${name}。作物暂时停止生长（时间冻结），最多 10 分钟后自行过去。`, `Plot #${index + 1}: ${name}. Growth is paused while it lasts; it passes by itself within 10 minutes.`))}</p>
+      <div class="pest-choice">
+        <div class="pest-choice-head"><b>${esc(t("浇水解除", "Water to clear"))}</b><span>${esc(watered ? t("已浇过水", "Already watered") : t("不耗道具 · 提前 5%", "Free · 5% faster"))}</span></div>
+        <p class="pest-choice-note">${esc(watered ? t("这茬已经浇过水了，普通浇水不能解除干旱；用蓄水桶或等它自行过去。", "This crop is already watered — normal watering can't clear the drought; use a Water Barrel or wait it out.") : t("还没浇过水，浇一次普通水就能解除干旱，并让成熟提前 5%。", "Not watered yet — one normal watering clears the drought and speeds growth by 5%."))}</p>
+        <button class="plot-btn plant pest-btn" data-action="drought-water" data-index="${index}" ${watered ? "disabled" : ""}>${esc(watered ? t("已经浇过水了", "Already watered") : t("浇水解除", "Water to clear"))}</button>
+      </div>
+      <div class="pest-choice">
+        <div class="pest-choice-head"><b>${esc(t("用蓄水桶", "Use Water Barrel"))}</b><span>${esc(t(`库存 ${stock}`, `×${stock}`))}</span></div>
+        <p class="pest-choice-note">${esc(t("消耗 1 个蓄水桶立刻解除干旱，并让这茬之后不再受旱；还没浇过水时会顺便补浇。", "Consumes 1 Water Barrel to clear the drought and drought-proof this crop; also waters it if needed."))}</p>
+        <button class="plot-btn plant pest-btn${stock > 0 ? "" : " spray"}" data-action="drought-barrel" data-index="${index}">${esc(stock > 0 ? t(`用蓄水桶（库存 ${stock}）`, `Use Water Barrel (×${stock})`) : t("去道具商店买蓄水桶", "Buy Water Barrel in shop"))}</button>
+      </div>
+      <button class="plot-btn pest-later" data-action="close-drought">${esc(t("先不管（最多 10 分钟自行过去）", "Later (passes within 10 min)"))}</button>
+    </section>
+  </div>`;
+}
+
 function render() {
   GRADE_UP_LABEL[0] = t("升级红土地", "→ Red");
   GRADE_UP_LABEL[1] = t("升级黑土地", "→ Black");
@@ -1135,6 +1170,9 @@ function render() {
   if (picker !== null && picker >= farm.unlocked) picker = null;
   if (pestSheetIndex !== null && !(farm.events ?? []).some((e) => e.i === pestSheetIndex && e.kind === "pest")) {
     pestSheetIndex = null;
+  }
+  if (droughtSheetIndex !== null && !(farm.events ?? []).some((e) => e.i === droughtSheetIndex && e.kind === "drought")) {
+    droughtSheetIndex = null;
   }
   const lv = levelInfo(farm.xp);
   const plots = Array.from({ length: PLOT_COUNT }, (_, i) => renderPlot(i, now)).join("");
@@ -1193,6 +1231,7 @@ function render() {
   ${renderPropsSheet()}
   ${renderDexSheet()}
   ${renderFlowerRuleSheet()}
+  ${renderDroughtSheet()}
   ${renderPestSheet()}`;
   shownDay = localDay(now);
   lastPlotSig = plotSignature(now);
@@ -1256,32 +1295,32 @@ function renderPropsSheet(): string {
   </div>`;
 }
 
+/** 结算灾害时长并清掉过期/空地的灾害；返回是否移除了事件。 */
+function syncEvents(now: number): boolean {
+  farm = settleEvents(farm, now).state;
+  const pruned = pruneEvents(farm, now);
+  if (!pruned.dropped) return false;
+  farm = pruned.state;
+  return true;
+}
+
+/** 打开或切回前台时，离线期间已到点的旧日程不补触发，从当前时刻重新计时。 */
+function ensureEventSchedule(now: number) {
+  if (!farm.nextEventAt || farm.nextEventAt <= now) farm.nextEventAt = now + EVENT_INTERVAL_MS;
+}
+
 function tick() {
   if (booting || document.hidden) return;
   const now = Date.now();
   updateActiveDuration(now);
-  if ((propsOpen || picker!==null || dexOpen || pestSheetIndex!==null) && shownDay!==localDay(now)) render();
+  if ((propsOpen || picker!==null || dexOpen || pestSheetIndex!==null || droughtSheetIndex!==null) && shownDay!==localDay(now)) render();
   if (!farm.nextEventAt) farm.nextEventAt = now + EVENT_INTERVAL_MS;
-  // 灾害结算：只按「灾害在场」的这段时长影响成熟时间（干旱 1:1 冻结、蜗牛减速），灾害没了立刻恢复正常
-  {
-    // 结算时间并落盘（不重绘：倒计时由随后的逐块更新负责，避免每 500ms 重建 DOM）
-    const settled = settleEvents(farm, now);
-    farm = settled.state;
-    // 不在每个 tick 落盘：干旱/蜗牛对 readyAt 的修正会在事件到期、切后台/关闭或操作时保存；
-    // 如果进程被直接杀掉，下次打开会用事件的 startAt/at 在 settleEvents 里补齐（上限 10 分钟）。
-    // 灾害自行过去：到点删事件；若地块空着也一并清掉，避免徽章挂在空地上
-    let dropped = false;
-    const events = (farm.events ?? []).filter((ev) => {
-      const start = ev.startAt ?? ev.at ?? now;
-      if (!farm.plots[ev.i]) { dropped = true; return false; }
-      if (now - start >= EVENT_DURATION_MS) { dropped = true; return false; }
-      return true;
-    });
-    if (dropped) {
-      farm = { ...farm, events };
-      persist();
-      render();
-    }
+  // 灾害结算：只按「灾害在场」的这段时长影响成熟时间（干旱 1:1 冻结、蜗牛减速），灾害没了立刻恢复正常。
+  // 不在每个 tick 落盘：对 readyAt 的修正会在事件到期、切后台/关闭或操作时保存；
+  // 如果进程被直接杀掉，下次打开会用事件的 startAt/at 结算并补齐（上限 10 分钟）。
+  if (syncEvents(now)) {
+    persist();
+    render();
   }
   if (now >= (farm.nextEventAt ?? 0)) {
     farm.nextEventAt = now + EVENT_INTERVAL_MS;
@@ -1291,7 +1330,8 @@ function tick() {
     const hit = res.hits[0];
     if (hit) {
       render();
-      showToast(`${esc(lang === "en" ? hit.msgEn : hit.msgZh)}${res.hits.length > 1 ? t(`（还有 ${res.hits.length - 1} 块地也出事了）`, ` (+${res.hits.length - 1} more)`) : ""}`, "normal", 3200);
+      // showToast 用 textContent 渲染纯文本，不能再 esc，否则英文作物名里的撇号会显示成 &#39;
+      showToast(`${lang === "en" ? hit.msgEn : hit.msgZh}${res.hits.length > 1 ? t(`（还有 ${res.hits.length - 1} 块地也出事了）`, ` (+${res.hits.length - 1} more)`) : ""}`, "normal", 3200);
       return;
     }
   }
@@ -1343,6 +1383,7 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
     statsOpen = true;
     gradesOpen = false;
     pestSheetIndex = null;
+    droughtSheetIndex = null;
     render();
     return;
   }
@@ -1353,6 +1394,7 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
     propsOpen = false;
     dexOpen = false;
     pestSheetIndex = null;
+    droughtSheetIndex = null;
     picker = null;
     render();
     return;
@@ -1373,6 +1415,7 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
     gradesOpen = false;
     propsOpen = false;
     pestSheetIndex = null;
+    droughtSheetIndex = null;
     picker = null;
     render();
     return;
@@ -1430,6 +1473,7 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
   if (action === "open-props") {
     propsOpen = true;
     pestSheetIndex = null;
+    droughtSheetIndex = null;
     gradesOpen = false;
     render();
     return;
@@ -1584,6 +1628,20 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
     return;
   }
 
+  if (action === "close-drought") {
+    if (el.classList.contains("sheet-backdrop") && target !== el) return;
+    droughtSheetIndex = null;
+    render();
+    return;
+  }
+
+  if (action === "close-pest") {
+    if (el.classList.contains("sheet-backdrop") && target !== el) return;
+    pestSheetIndex = null;
+    render();
+    return;
+  }
+
   const index = Number(el.dataset.index);
   if (!Number.isInteger(index) || index < 0 || index >= PLOT_COUNT) return;
   const now = Date.now();
@@ -1630,24 +1688,83 @@ async function handleAction(action: string, el: HTMLElement, target: EventTarget
     const ev = (farm.events ?? []).find((e) => e.i === index);
     if (!ev) return;
     if (ev.kind === "drought") {
-      await nt.ui.confirm(
-        t(
-          "干旱：只要它还在，作物就完全不生长（时间冻结），最多持续 10 分钟后自行过去。没浇过水可以直接浇水解除；已经浇过水的话，蓄水桶可以解除并让这茬之后不再受旱。",
-          "Drought: while it lasts the crop stops growing (time frozen) and passes by itself within 10 minutes. If the crop isn't watered yet, watering clears it; if it is already watered, a Water Barrel clears it and drought-proofs the rest of this crop.",
-        ),
-      );
+      droughtSheetIndex = index;
+      pestSheetIndex = null;
+      render();
+      haptic(6);
       return;
     }
     pestSheetIndex = index;
+    droughtSheetIndex = null;
     render();
     haptic(6);
     return;
   }
 
-  if (action === "close-pest") {
-    if (el.classList.contains("sheet-backdrop") && target !== el) return;
-    pestSheetIndex = null;
+  if (action === "drought-water") {
+    const ev = (farm.events ?? []).find((e) => e.i === index && e.kind === "drought");
+    if (!ev) {
+      droughtSheetIndex = null;
+      render();
+      showToast(t("干旱已经过去了", "The drought has passed"));
+      return;
+    }
+    const res = water(farm, index, now);
+    if (!res.ok) {
+      droughtSheetIndex = null;
+      render();
+      if (res.reason === "already") showToast(t("这茬已经浇过水了，普通浇水不能解除干旱", "Already watered — normal water can't clear it"));
+      else if (res.reason === "mature") showToast(t("已经成熟啦，快去收获吧", "It's ripe — go harvest it"));
+      return;
+    }
+    farm = res.state;
+    droughtSheetIndex = null;
     render();
+    persist();
+    haptic(8);
+    showToast(t(`浇水解除干旱，${levelName(res.def)}成熟提前 5%`, `Watered — drought cleared, ${levelName(res.def)} 5% faster`), "gold", 2400);
+    return;
+  }
+
+  if (action === "drought-barrel") {
+    const ev = (farm.events ?? []).find((e) => e.i === index && e.kind === "drought");
+    if (!ev) {
+      droughtSheetIndex = null;
+      render();
+      showToast(t("干旱已经过去了", "The drought has passed"));
+      return;
+    }
+    if ((farm.props?.droughtkit ?? 0) <= 0) {
+      droughtSheetIndex = null;
+      propsOpen = true;
+      render();
+      showToast(t("没有蓄水桶了，先买一个再回来点干旱", "No Water Barrel — buy one, then tap the drought again"));
+      return;
+    }
+    const res = applyProp(farm, index, "droughtkit", now);
+    if (!res.ok) {
+      if (res.reason === "stock") {
+        droughtSheetIndex = null;
+        propsOpen = true;
+        render();
+        showToast(t("没有蓄水桶了，先买一个再回来点干旱", "No Water Barrel — buy one, then tap the drought again"));
+      } else if (res.reason === "mature") {
+        droughtSheetIndex = null;
+        render();
+        showToast(t("已经熟啦，收了再考虑道具吧", "It's already ripe"));
+      } else if (res.reason === "dup") {
+        droughtSheetIndex = null;
+        render();
+        showToast(t("这块地这茬已经防旱啦", "This crop is already drought-proof"));
+      }
+      return;
+    }
+    farm = res.state;
+    droughtSheetIndex = null;
+    render();
+    persist();
+    haptic(8);
+    showToast(t(`#${index + 1} 号地用上蓄水桶：干旱解除，本茬之后不再受旱`, `Plot #${index + 1} is drought-proof for this crop`), "gold", 2800);
     return;
   }
 
@@ -2005,6 +2122,11 @@ document.addEventListener("keydown", (event) => {
     render();
     return;
   }
+  if (event.key === "Escape" && droughtSheetIndex !== null) {
+    droughtSheetIndex = null;
+    render();
+    return;
+  }
   if (event.key === "Escape" && pestSheetIndex !== null) {
     pestSheetIndex = null;
     render();
@@ -2057,9 +2179,13 @@ async function start() {
     renderBootError(error);
     return;
   }
-  farm = normalizeState(raw, Date.now());
+  const now = Date.now();
+  farm = normalizeState(raw, now);
+  // 读档后先结算并清掉过期灾害，再渲染/存档：避免一打开闪出离线期间早已结束的害虫徽章
+  syncEvents(now);
+  ensureEventSchedule(now);
   activityRunning = !document.hidden;
-  lastActivityAt = Date.now();
+  lastActivityAt = now;
   const beforeUnlocked = new Set(farm.flowersUnlocked ?? []);
   farm = recordActivity(farm, lastActivityAt, 0);
   const newlyUnlocked = (farm.flowersUnlocked ?? []).find((id) => !beforeUnlocked.has(id));
@@ -2102,6 +2228,8 @@ async function start() {
     }
     activityRunning = true;
     lastActivityAt = now;
+    syncEvents(now);
+    ensureEventSchedule(now);
     farm = recordActivity(farm, now, 0);
     persist();
     render();

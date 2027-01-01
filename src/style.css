@@ -1858,6 +1858,7 @@ img.farm-art { object-fit:contain; user-select:none; -webkit-user-drag:none; }
 .pest-choice-head span { font-size: 11px; font-weight: 700; color: var(--nt-primary); font-variant-numeric: tabular-nums; }
 .pest-choice-note { margin: 4px 0 8px; font-size: 11.5px; line-height: 1.5; color: var(--nt-text-variant); }
 .pest-btn { width: 100%; justify-content: center; min-height: 36px; font-size: 12px; }
+.pest-btn:disabled { opacity: .45; }
 .pest-btn.spray { background: color-mix(in srgb, var(--nt-warn) 20%, var(--nt-surface)); border-color: color-mix(in srgb, var(--nt-warn) 50%, var(--nt-surface)); color: var(--nt-text); }
 .pest-later { width: 100%; justify-content: center; margin-top: 4px; background: transparent; color: var(--nt-text-variant); }
 
