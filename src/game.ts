@@ -1,5 +1,5 @@
 export type Lang = "zh" | "en";
-/** 作物 id：由 CROPS 表动态决定（共 146 种，含 13 种节日限定）。 */
+/** 作物 id：由 CROPS 表动态决定（共 158 种，含 13 种节日限定与 12 种十二花神）。 */
 export type CropId = string;
 
 export interface CropDef {
@@ -14,10 +14,12 @@ export interface CropDef {
   price: number;
   xp: number;
   level: number;
-  /** 标签：idle=挂机位（长周期高收益，分布在 1–60 级），free=保底作物（免费，防死档），fest=节日限定。 */
-  tag?: "idle" | "free" | "fest";
+  /** 标签：idle=挂机位（长周期高收益，分布在 1–60 级），free=保底作物（免费，防死档），fest=节日限定，flower=十二花神活动作物。 */
+  tag?: "idle" | "free" | "fest" | "flower";
   /** 限定节日 id（对应 FESTIVALS），仅节日窗口期可在种子铺购得。 */
   fest?: string;
+  /** 十二花神对应的月份（1–12），每月活跃 10 天永久解锁当月花神。 */
+  flower?: number;
 }
 
 export const PLOT_COUNT = 12;
@@ -34,10 +36,22 @@ export const PLOT_COSTS: ReadonlyArray<number | null> = [
   }),
 ];
 
-type Tier = "free" | "short" | "long" | "idle" | "fest";
+type Tier = "free" | "short" | "long" | "idle" | "fest" | "flower";
 type Seed = [string, string, string, number, Tier, string?];
 const seeds: Seed[] = [
   ["weeds", "狗尾草", "Foxtail Grass", 1, "free"],
+  ["god_plum", "正月梅花", "Jan Plum Blossom", 1, "flower", "1"],
+  ["god_apricot", "二月杏花", "Feb Apricot Blossom", 1, "flower", "2"],
+  ["god_peach", "三月桃花", "Mar Peach Blossom", 1, "flower", "3"],
+  ["god_peony", "四月牡丹", "Apr Peony", 1, "flower", "4"],
+  ["god_pomegranate", "五月石榴花", "May Pomegranate", 1, "flower", "5"],
+  ["god_lotus", "六月荷花", "Jun Lotus", 1, "flower", "6"],
+  ["god_hosta", "七月玉簪花", "Jul Hosta", 1, "flower", "7"],
+  ["god_osmanthus", "八月桂花", "Aug Osmanthus", 1, "flower", "8"],
+  ["god_chrysanthemum", "九月菊花", "Sep Chrysanthemum", 1, "flower", "9"],
+  ["god_hibiscus", "十月芙蓉花", "Oct Hibiscus", 1, "flower", "10"],
+  ["god_camellia", "十一月山茶花", "Nov Camellia", 1, "flower", "11"],
+  ["god_narcissus", "十二月水仙花", "Dec Narcissus", 1, "flower", "12"],
   ["fx_newyear", "雪绒花", "Snow Edelweiss", 1, "fest", "newyear"],
   ["fx_cny", "爆竹花", "Firecracker Bloom", 1, "fest", "springfestival"],
   ["fx_lantern", "灯球花", "Lantern Bloom", 1, "fest", "lantern"],
@@ -250,26 +264,81 @@ function mapCrop(id:string){return Object.hasOwn(retired,id)?retired[id]!:id;}
 
 
 export function shortRate(level: number) { const n = level - 1; return 4.2 + 0.24*n + 0.018*n*n; }
-function makeCrop([id,nameZh,nameEn,level,tier,fest]: Seed): CropDef {
+const XP_RATE: Record<string, number> = { short: 0.5, long: 0.4, idle: 0.28, fest: 0, free: 0 };
+
+function makeCrop([id,nameZh,nameEn,level,tier,extra]: Seed): CropDef {
+  const fest = tier === "fest" ? extra : undefined;
+  const flower = tier === "flower" ? Number(extra) : undefined;
   const fast = level <= 3 ? level*5 : 5 * (4 + Math.round(68 * ((level-4)/56)**1.42));
   const minutes = {
     free: 0.5, short: fast, long: fast*7,  // 保底作物 30 秒
     idle: 5 * (36 + Math.round(828 * ((level-5)/55)**1.4)),  // 3 小时起，最高 3 天
     fest: 240,  // 节日限定统一 4 小时
+    flower: 240,  // 十二花神统一 4 小时
   }[tier];
   // Round profit first so that coin rounding cannot change the target hourly curve.
-  const rate = {short:1, long:0.48, idle:0.62, fest:1.08, free:0}[tier];
+  const rate = {short:1, long:0.48, idle:0.62, fest:1.08, flower:0.9, free:0}[tier];
   // fest 用福利价：成本固定为 100 金币（净利的 1/10.89），等于开局金币，新号当天就能种第一颗。
-  const roi = {short:1.72, long:3.32, idle:1.8, fest:10.89, free:1}[tier];
+  // flower 按账号等级动态定价（cropCost/cropPrice/cropXp），这里保留 1 级基准值用于图鉴/排序。
+  const roi = {short:1.72, long:3.32, idle:1.8, fest:10.89, flower:2.0, free:1}[tier];
   const profit = tier === "free" ? 2 : Math.round(minutes*shortRate(level)*rate);
   const cost = tier === "free" ? 0 : Math.round(profit/roi);
   const stages: CropDef["stages"] = [`crop-${id}-young`, `crop-${id}-grow`, `crop-${id}-ripe`];
-  return {id,nameZh,nameEn,level,tier,fest,stages,
+  const xpRate = tier === "flower" ? 0.45 : XP_RATE[tier] ?? 0;
+  return {id,nameZh,nameEn,level,tier,fest,flower,stages,
     tag:tier==="short" || tier==="long" ? undefined : tier,
     growMs:minutes*60000,cost,price:cost+profit,
-    xp:tier==="free"?1:tier==="fest"?0:Math.max(2,Math.round(minutes*(0.37+level*0.01)*rate))};
+    xp:tier==="free"?1:tier==="fest"?0:Math.max(2,Math.round(minutes*xpRate*(1+0.012*(level-1))))};
 }
 export const CROPS: readonly CropDef[] = seeds.map(makeCrop).sort((a,b)=>a.level-b.level);
+
+/* ---------- 十二花神数值 ---------- */
+
+/** 当月活跃满 10 天解锁当月花神。 */
+export const FLOWER_REQUIRED_DAYS = 10;
+/** 花神统一 4 小时成熟（受土地品阶时间倍率影响）。 */
+export const FLOWER_GROW_MS = 240 * 60_000;
+/** 产出速率：每分钟净利 0.9R（短季 1R，挂机 0.62R），4 小时一茬，适合中短时回访。 */
+export const FLOWER_PROFIT_RATE = 0.9;
+/** 种子成本 = 净利 / 2（ROI 2.0，短季 1.72，长季 3.32），降低单次启动资金压力。 */
+export const FLOWER_ROI = 2.0;
+/** 经验速率：每分钟 0.45×等级系数（短季 0.5，长季 0.4），比短季略低。 */
+export const FLOWER_XP_RATE = 0.45;
+
+/** 花神数值统一按当前账号等级动态缩放，避免固定值在低等级过强/高等级过弱。 */
+export function flowerValues(accountLevel: number): { cost: number; price: number; xp: number } {
+  const profit = Math.round(240 * FLOWER_PROFIT_RATE * shortRate(accountLevel));
+  const cost = Math.max(1, Math.round(profit / FLOWER_ROI));
+  const xp = Math.max(2, Math.round(240 * FLOWER_XP_RATE * (1 + 0.012 * (accountLevel - 1))));
+  return { cost, price: cost + profit, xp };
+}
+export function cropCost(def: CropDef, accountLevel: number): number {
+  return def.flower ? flowerValues(accountLevel).cost : def.cost;
+}
+export function cropPrice(def: CropDef, accountLevel: number): number {
+  return def.flower ? flowerValues(accountLevel).price : def.price;
+}
+export function cropXp(def: CropDef, accountLevel: number): number {
+  return def.flower ? flowerValues(accountLevel).xp : def.xp;
+}
+/** 花神没有等级门槛，但它的数值按账号等级缩放；用于害虫驱逐等按等级结算的场合。 */
+export function cropLevel(def: CropDef, accountLevel: number): number {
+  return def.flower ? accountLevel : def.level;
+}
+export function flowerUnlocked(state: FarmState, def: CropDef): boolean {
+  return Boolean(def.flower && (state.flowersUnlocked ?? []).includes(def.id));
+}
+/** 图鉴点亮依据：只要种过就永久点亮（旧存档由 normalizeState 用收获记录与在田作物回填）。 */
+export function cropGrown(state: FarmState, def: CropDef): boolean {
+  return (state.grownCrops ?? []).includes(def.id);
+}
+function unlockFlowerForMonth(state: FarmState, month: number): FarmState {
+  const def = CROPS.find((c) => c.flower === month);
+  if (!def) return state;
+  const list = state.flowersUnlocked ?? [];
+  if (list.includes(def.id)) return state;
+  return { ...state, flowersUnlocked: [...list, def.id] };
+}
 
 /* ---------- 节日限定 ---------- */
 
@@ -301,23 +370,21 @@ export interface BugDef {
   rewardMult: number;
   /** 使用杀虫剂获得的标本数量。 */
   specimens: number;
-  /** 每只标本卖得作物价值的比例。 */
-  specimenRatio: number;
   /** 出现权重。 */
   weight: number;
 }
 
 export const BUGS: readonly BugDef[] = [
   // 常客：金币 -30%，奖励标准，标本 2 只
-  { id: "aphid", nameZh: "蚜虫", nameEn: "Aphid", goldPenalty: 0.7, xpPenalty: 1, slowFactor: 0, rewardMult: 1, specimens: 2, specimenRatio: 0.1, weight: 30 },
+  { id: "aphid", nameZh: "蚜虫", nameEn: "Aphid", goldPenalty: 0.7, xpPenalty: 1, slowFactor: 0, rewardMult: 1, specimens: 2, weight: 30 },
   // 大胃王：金币 -50%，驱逐奖励 1.5 倍，标本 3 只
-  { id: "locust", nameZh: "蝗虫", nameEn: "Locust", goldPenalty: 0.5, xpPenalty: 1, slowFactor: 0, rewardMult: 1.5, specimens: 3, specimenRatio: 0.1, weight: 15 },
+  { id: "locust", nameZh: "蝗虫", nameEn: "Locust", goldPenalty: 0.5, xpPenalty: 1, slowFactor: 0, rewardMult: 1.5, specimens: 3, weight: 15 },
   // 吸经验的：经验 -30%，金币没事，标本 1 只
-  { id: "mosquito", nameZh: "蚊子", nameEn: "Mosquito", goldPenalty: 1, xpPenalty: 0.7, slowFactor: 0, rewardMult: 1, specimens: 1, specimenRatio: 0.1, weight: 25 },
+  { id: "mosquito", nameZh: "蚊子", nameEn: "Mosquito", goldPenalty: 1, xpPenalty: 0.7, slowFactor: 0, rewardMult: 1, specimens: 1, weight: 25 },
   // 慢吞吞：不扣钱，但在场期间生长速度减半（10 分钟最多拖 5 分钟，走了立即恢复），好抓（奖励减半）
-  { id: "snail", nameZh: "蜗牛", nameEn: "Snail", goldPenalty: 1, xpPenalty: 1, slowFactor: 0.5, rewardMult: 0.5, specimens: 2, specimenRatio: 0.1, weight: 20 },
+  { id: "snail", nameZh: "蜗牛", nameEn: "Snail", goldPenalty: 1, xpPenalty: 1, slowFactor: 0.5, rewardMult: 0.5, specimens: 2, weight: 20 },
   // 稀客：完全无害，驱逐有 3 倍大奖励，标本也值钱
-  { id: "ladybug", nameZh: "瓢虫", nameEn: "Ladybug", goldPenalty: 1, xpPenalty: 1, slowFactor: 0, rewardMult: 3, specimens: 2, specimenRatio: 0.25, weight: 10 },
+  { id: "ladybug", nameZh: "瓢虫", nameEn: "Ladybug", goldPenalty: 1, xpPenalty: 1, slowFactor: 0, rewardMult: 3, specimens: 2, weight: 10 },
 ];
 
 export function bugDef(id?: string): BugDef {
@@ -488,7 +555,7 @@ export function activeFestivals(now = Date.now()): FestDef[] {
 
 /* ---------- 道具 ---------- */
 
-export type PropId = "water2" | "fert1" | "pestkill" | "droughtkit" | "sprinkler";
+export type PropId = "water2" | "fert1" | "pestkill" | "droughtkit";
 
 export interface PropDef {
   id: PropId;
@@ -497,43 +564,67 @@ export interface PropDef {
   descZh: string;
   descEn: string;
   cost: number;
+  /** 账号达到该等级才能购买。 */
+  level: number;
+  /** 库存上限，避免低价囤货跨等级套利。 */
+  stockCap: number;
 }
 
-const ITEMS: readonly PropDef[] = [
+/** 道具水 / 化肥的统一时间效果：固定缩短剩余分钟数，而非按整周期百分比放大。 */
+export const RICH_WATER_CUT_MS = 10 * 60_000;
+export const FERTILIZER_CUT_MS = 30 * 60_000;
+
+const ITEMS: readonly Omit<PropDef, "cost" | "level" | "stockCap">[] = [
   {
-    id: "water2", nameZh: "道具水", nameEn: "Rich Water", cost: 0,
-    descZh: "给一块地的作物再提速 10%（可与普通浇水叠加，每茬一次）", descEn: "Speeds one plot by 10% (stacks with watering, once per crop)",
+    id: "water2", nameZh: "道具水", nameEn: "Rich Water",
+    descZh: "给已浇水的作物再缩短 10 分钟剩余时间（至少留 1 分钟，每茬一次）",
+    descEn: "Cuts 10 min off a watered crop's remaining time (leaves at least 1 min, once per crop)",
   },
   {
-    id: "fert1", nameZh: "化肥", nameEn: "Fertilizer", cost: 0,
-    descZh: "给一块地的作物立即提速 1 小时", descEn: "Speeds up one plot by 1 hour",
+    id: "fert1", nameZh: "化肥", nameEn: "Fertilizer",
+    descZh: "给作物缩短 30 分钟剩余时间（至少留 1 分钟，每茬一次）",
+    descEn: "Cuts 30 min off a crop's remaining time (leaves at least 1 min, once per crop)",
   },
   {
-    id: "pestkill", nameZh: "杀虫剂", nameEn: "Pesticide", cost: 0,
-    descZh: "清除害虫，自动出售标本", descEn: "Clears pests and sells specimens",
+    id: "pestkill", nameZh: "杀虫剂", nameEn: "Pesticide",
+    descZh: "清除一块地的害虫并留下标本（计入收集，不获得驱逐奖励）",
+    descEn: "Clears a pest and keeps its specimen for collection (no eviction reward)",
   },
   {
-    id: "droughtkit", nameZh: "蓄水桶", nameEn: "Water Barrel", cost: 0,
-    descZh: "解除一块地的干旱，并视为浇过水（-5%）", descEn: "Ends a drought and counts as watering (-5%)",
-  },
-  {
-    id: "sprinkler", nameZh: "自动喷灌", nameEn: "Sprinkler", cost: 0,
-    descZh: "该地块永久自动浇水，种下即自动获得 -5% 提速", descEn: "Auto-waters this plot forever (-5% at planting)",
+    id: "droughtkit", nameZh: "蓄水桶", nameEn: "Water Barrel",
+    descZh: "本茬防旱：解除当前干旱、补浇一次水，并让这茬作物不再遭遇干旱",
+    descEn: "Drought-proof this crop: ends drought, waters once, and blocks future drought on it",
   },
 ];
 
+/** 道具规则：价格以当前等级的短季每分钟净利 R 为统一单位，同时锁定解锁等级与库存上限。 */
+const PROP_RULES: Record<PropId, { level: number; stockCap: number; priceR: number }> = {
+  water2: { level: 4, stockCap: 10, priceR: 5 },
+  fert1: { level: 8, stockCap: 5, priceR: 15 },
+  pestkill: { level: 1, stockCap: 10, priceR: 4 },
+  droughtkit: { level: 1, stockCap: 10, priceR: 8 },
+};
+
 export function shop(level: number): PropDef[] {
-  const minutes = {fert1:3, pestkill:0.48, droughtkit:2};
-  return ITEMS.map(p=>({...p,cost:p.id==="sprinkler"?100_000:p.id==="water2"?1:Math.max(1,Math.floor(shortRate(level)*minutes[p.id]))}));
+  const r = shortRate(level);
+  return ITEMS.map((p) => {
+    const rule = PROP_RULES[p.id];
+    return {
+      ...p,
+      level: rule.level,
+      stockCap: rule.stockCap,
+      cost: Math.max(1, Math.round(r * rule.priceR)),
+    };
+  });
 }
 export const PROPS = shop(1);
 export type ApplyPropResult =
-  | { ok: true; state: FarmState; prop: PropDef; sprayGold?: number; sprayBug?: BugDef | null }
+  | { ok: true; state: FarmState; prop: PropDef; sprayBug?: BugDef | null }
   | { ok: false; reason: "locked" | "empty" | "mature" | "dup" | "coins" | "unknown" | "noevent" | "stock"; prop?: PropDef };
 
 export const WATER_LIMIT = 10;
-export const FERT_LIMIT = 10;
-/** 每日限购道具：道具水和化肥每天各 10 个，零点（设备本地自然日）重置。 */
+export const FERT_LIMIT = 5;
+/** 每日限购道具：道具水 10 个 / 化肥 5 个，零点（设备本地自然日）重置。 */
 export const DAILY_PROP_LIMITS: Partial<Record<PropId, number>> = { water2: WATER_LIMIT, fert1: FERT_LIMIT };
 export function localDay(now = Date.now()) {
   const d = new Date(now);
@@ -557,14 +648,17 @@ export function festLeft(state: FarmState, cropId: string, now = Date.now()) {
 }
 
 /** 购买道具：金币扣款，入库存（不进入定向模式）。 */
-export function buyProp(state: FarmState, propId: string, now = Date.now()): { ok: true; state: FarmState; prop: PropDef } | { ok: false; reason: "unknown" | "coins" | "limit" } {
-  const prop = shop(levelInfo(state.xp).level).find((pr) => pr.id === propId);
+export function buyProp(state: FarmState, propId: string, now = Date.now()): { ok: true; state: FarmState; prop: PropDef } | { ok: false; reason: "unknown" | "coins" | "limit" | "locked" | "stockFull"; prop?: PropDef } {
+  const lv = levelInfo(state.xp).level;
+  const prop = shop(lv).find((pr) => pr.id === propId);
   if (!prop) return { ok: false, reason: "unknown" };
+  if (lv < prop.level) return { ok: false, reason: "locked", prop };
   const id = prop.id as PropId;
   const limit = DAILY_PROP_LIMITS[id];
   const left = limit ? propLeft(state, id, now) : Infinity;
-  if (left <= 0) return {ok:false,reason:"limit"};
-  if (state.coins < prop.cost) return { ok: false, reason: "coins" };
+  if (left <= 0) return {ok:false,reason:"limit",prop};
+  if ((state.props?.[id] ?? 0) >= prop.stockCap) return { ok: false, reason: "stockFull", prop };
+  if (state.coins < prop.cost) return { ok: false, reason: "coins", prop };
   const props = { ...(state.props ?? {}) };
   props[id] = (props[id] ?? 0) + 1;
   const today = localDay(now);
@@ -591,78 +685,75 @@ export function applyProp(state: FarmState, index: number, propId: string, now =
   };
 
   const planted = state.plots[index];
-  if (prop.id === "pestkill" || prop.id === "droughtkit") {
-    const kind = prop.id === "pestkill" ? "pest" : "drought";
-    if (!(state.events ?? []).some((e) => e.i === index && e.kind === kind)) return { ok: false, reason: "noevent", prop };
-    const events = (state.events ?? []).filter((e) => !(e.i === index && e.kind === kind));
-    const plots = state.plots.slice();
-    let sprayGold = 0;
-    let sprayBug: BugDef | null = null;
-    if (prop.id === "pestkill") {
-      const pest = (state.events ?? []).find((e) => e.i === index && e.kind === "pest");
-      sprayBug = bugDef(pest?.bug);
-      const cropDef = planted ? CROP_BY_ID[planted.crop] : null;
-      const each = cropDef ? Math.max(1, Math.round(cropDef.price * sprayBug.specimenRatio)) : 0;
-      sprayGold = each * sprayBug.specimens;
-      const specimens = { ...(state.stats.specimens ?? {}) };
-      specimens[sprayBug.id] = (specimens[sprayBug.id] ?? 0) + sprayBug.specimens;
-      return { ok: true, prop, sprayGold, sprayBug, state: spendStock({ ...state, coins: state.coins + sprayGold, events, plots, stats: { ...state.stats, specimens } }) };
-    }
-    if (prop.id === "droughtkit" && planted && !planted.watered) {
-      const def = CROP_BY_ID[planted.crop]!;
-      let ready = planted.readyAt;
-      if (kind === "drought") {
-        // 干旱期间时间已被逐秒冻结，解除后自然恢复，无需额外退还
-      }
-      if (now < ready) ready = Math.max(now + 1_000, ready - Math.round(def.growMs * 0.05));
-      plots[index] = { ...planted, watered: true, readyAt: Math.max(now + 1_000, ready) };
-    }
-    return { ok: true, prop, state: spendStock({ ...state, events, plots }) };
+
+  if (prop.id === "pestkill") {
+    const pest = (state.events ?? []).find((e) => e.i === index && e.kind === "pest");
+    if (!pest) return { ok: false, reason: "noevent", prop };
+    const sprayBug = bugDef(pest.bug);
+    const events = (state.events ?? []).filter((e) => !(e.i === index && e.kind === "pest"));
+    const specimens = { ...(state.stats.specimens ?? {}) };
+    specimens[sprayBug.id] = (specimens[sprayBug.id] ?? 0) + sprayBug.specimens;
+    return {
+      ok: true,
+      prop,
+      sprayBug,
+      state: spendStock({ ...state, events, stats: { ...state.stats, specimens } }),
+    };
   }
-  if (prop.id === "sprinkler") {
-    if (state.sprinklers[index]) return { ok: false, reason: "dup", prop };
-    const sprinklers = state.sprinklers.slice();
-    sprinklers[index] = true;
+
+  if (prop.id === "droughtkit") {
+    if (!planted) return { ok: false, reason: "empty", prop };
+    if (now >= planted.readyAt) return { ok: false, reason: "mature", prop };
+    if (planted.droughtProof) return { ok: false, reason: "dup", prop };
+    const events = (state.events ?? []).filter((e) => !(e.i === index && e.kind === "drought"));
     const plots = state.plots.slice();
-    // 已种着但还没浇水：装上立刻补浇（同样享受 -25% 提速）。
-    if (planted && !planted.watered) {
-      const def = CROP_BY_ID[planted.crop]!;
-      if (now < planted.readyAt) {
-        plots[index] = { ...planted, watered: true, readyAt: Math.max(now + 1_000, planted.readyAt - Math.round(def.growMs * 0.05)) };
-      } else {
-        plots[index] = { ...planted, watered: true };
-      }
+    let nextPlanted: Planted = { ...planted, droughtProof: true };
+    if (!nextPlanted.watered) {
+      const def = CROP_BY_ID[nextPlanted.crop]!;
+      nextPlanted = {
+        ...nextPlanted,
+        watered: true,
+        readyAt: Math.max(now + 1_000, nextPlanted.readyAt - Math.round(def.growMs * 0.05)),
+      };
     }
-    return { ok: true, prop, state: spendStock({ ...state, sprinklers, plots }) };
+    plots[index] = nextPlanted;
+    return { ok: true, prop, state: spendStock({ ...state, events, plots }) };
   }
 
   if (!planted) return { ok: false, reason: "empty", prop };
   if (now >= planted.readyAt) return { ok: false, reason: "mature", prop };
   const plots = state.plots.slice();
-
-  // 化肥：直接缩短剩余时间
   const remaining = planted.readyAt - now;
-  if (remaining <= 60_000) return { ok: false, reason: "mature", prop };
-  const cut = Math.min(remaining - 60_000, 3_600_000);
-  plots[index] = { ...planted, readyAt: planted.readyAt - cut };
-  return { ok: true, prop, state: spendStock({ ...state, plots }) };
+
+  if (prop.id === "fert1") {
+    if (planted.fertilized) return { ok: false, reason: "dup", prop };
+    const cut = Math.min(FERTILIZER_CUT_MS, remaining - 60_000);
+    if (cut <= 0) return { ok: false, reason: "mature", prop };
+    plots[index] = { ...planted, readyAt: planted.readyAt - cut, fertilized: true };
+    return { ok: true, prop, state: spendStock({ ...state, plots }) };
+  }
+
+  return { ok: false, reason: "unknown", prop };
 }
 
-/** 道具水：在已浇普通水的地块上追加 -10%（不叠加，每茬一次），消耗库存 1 个。 */
+/** 道具水：在已浇水的作物上再缩短 10 分钟剩余时间（不叠加，每茬一次），消耗库存 1 个。 */
 export function richWater(
   state: FarmState,
   index: number,
   now = Date.now(),
-): { ok: true; state: FarmState } | { ok: false; reason: "empty" | "mature" | "stock" | "dup" } {
+): { ok: true; state: FarmState } | { ok: false; reason: "empty" | "mature" | "stock" | "dup" | "unwatered" } {
   if (index < 0 || index >= PLOT_COUNT || index >= state.unlocked) return { ok: false, reason: "empty" };
   const planted = state.plots[index];
   if (!planted) return { ok: false, reason: "empty" };
   if (now >= planted.readyAt) return { ok: false, reason: "mature" };
   if ((state.props?.water2 ?? 0) <= 0) return { ok: false, reason: "stock" };
   if (planted.boostWater) return { ok: false, reason: "dup" };
-  const def = CROP_BY_ID[planted.crop]!;
+  if (!planted.watered) return { ok: false, reason: "unwatered" };
+  const remaining = planted.readyAt - now;
+  if (remaining <= 60_000) return { ok: false, reason: "mature" };
+  const cut = Math.min(RICH_WATER_CUT_MS, remaining - 60_000);
   const plots = state.plots.slice();
-  plots[index] = { ...planted, boostWater: true, readyAt: Math.max(now + 1_000, planted.readyAt - Math.round(def.growMs * 0.1)) };
+  plots[index] = { ...planted, boostWater: true, readyAt: planted.readyAt - cut };
   const props = { ...(state.props ?? {}) };
   const left = (props.water2 ?? 0) - 1;
   if (left > 0) props.water2 = left;
@@ -718,15 +809,18 @@ export function eventRound(
     const def = CROP_BY_ID[planted.crop]!;
     const remaining = planted.readyAt - now;
     const roll = rng();
-    if (roll < 0.3 && !state.sprinklers[i] && stickyNow() < EVENT_LIMIT) {
-      // 干旱：在场期间生长完全暂停（按在场时长 1:1 冻结），解除/过去后立刻恢复
+    if (roll < 0.3) {
+      // 干旱：蓄水桶保护的地块直接跳过，不把这次判成其他灾害
+      if (planted.droughtProof || stickyNow() >= EVENT_LIMIT) continue;
+      // 在场期间生长完全暂停（按在场时长 1:1 冻结），解除/过去后立刻恢复
       events.push({ i, kind: "drought", startAt: now, at: now });
       hits.push({
         index: i, kind: "drought",
         msgZh: `${cropName(def, "zh")}旱住了，生长暂停，浇水解除，10 分钟后自行过去（过去后时间原样恢复）`,
         msgEn: `${cropName(def, "en")} is parched — growth paused while it lasts; it passes in 10 min and time resumes`,
       });
-    } else if (roll < 0.6 && stickyNow() < EVENT_LIMIT) {
+    } else if (roll < 0.6) {
+      if (stickyNow() >= EVENT_LIMIT) continue;
       // 害虫：10 分钟不驱逐 → 收获金币 -30%；点掉有奖励，杀虫剂给标本
       const totalW = BUGS.reduce((acc, b) => acc + b.weight, 0);
       let pick = rng() * totalW;
@@ -777,22 +871,32 @@ export function eventRound(
   return { state: { ...state, plots, events }, hits };
 }
 
-/** 点掉害虫：移除事件并给奖励。 */
+/** 点掉害虫：移除事件并给奖励，同时保底获得 1 只标本（杀虫剂仍是完整标本数、但无驱逐奖励）。 */
 export function clearPest(state: FarmState, index: number):
-  | { ok: true; state: FarmState; gold: number; xp: number; bug: BugDef }
+  | { ok: true; state: FarmState; gold: number; xp: number; bug: BugDef; specimens: number }
   | { ok: false } {
   const events = (state.events ?? []).filter((e) => e.i === index);
   const pest = events.find((e) => e.kind === "pest");
   if (!pest) return { ok: false };
   const planted = state.plots[index];
-  const lv = planted ? CROP_BY_ID[planted.crop]!.level : 1;
+  const pestDef = planted ? CROP_BY_ID[planted.crop] : undefined;
+  const lv = pestDef ? cropLevel(pestDef, levelInfo(state.xp).level) : 1;
   const bug = bugDef(pest.bug);
   const gold = Math.round((15 + lv * 4) * bug.rewardMult);
   const xp = 8 + lv * 2;
+  const got = 1;
+  const specimens = { ...(state.stats.specimens ?? {}) };
+  specimens[bug.id] = (specimens[bug.id] ?? 0) + got;
   return {
     ok: true,
-    state: { ...state, coins: state.coins + gold, xp: state.xp + xp, events: (state.events ?? []).filter((e) => !(e.i === index && e.kind === "pest")) },
-    gold, xp, bug,
+    state: {
+      ...state,
+      coins: state.coins + gold,
+      xp: state.xp + xp,
+      stats: { ...state.stats, specimens },
+      events: (state.events ?? []).filter((e) => !(e.i === index && e.kind === "pest")),
+    },
+    gold, xp, bug, specimens: got,
   };
 }
 
@@ -817,17 +921,20 @@ export interface GradeDef {
   growMult: number;
   /** 收获金币倍率。 */
   yieldMult: number;
+  /** 收获经验倍率。 */
+  xpMult: number;
   /** 升到这一阶要的金币（0 阶没有）。 */
   cost: number;
   /** 升到这一阶要的等级。 */
   level: number;
 }
 
+/** 土地 Lv.1~Lv.4：温和梯度，保留原解锁等级和升级费用，避免高倍率造成通胀。 */
 export const GRADES: readonly [GradeDef, GradeDef, GradeDef, GradeDef] = [
-  { id: 0, nameZh: "普通土地", nameEn: "Common soil", growMult: 1, yieldMult: 1, cost: 0, level: 1 },
-  { id: 1, nameZh: "红土地", nameEn: "Red soil", growMult: 0.9, yieldMult: 1.1, cost: 2000, level: 2 },
-  { id: 2, nameZh: "黑土地", nameEn: "Black soil", growMult: 0.8, yieldMult: 1.3, cost: 10000, level: 4 },
-  { id: 3, nameZh: "金土地", nameEn: "Gold soil", growMult: 0.6, yieldMult: 1.6, cost: 30000, level: 6 },
+  { id: 0, nameZh: "普通土地", nameEn: "Common soil", growMult: 1, yieldMult: 1, xpMult: 1, cost: 0, level: 1 },
+  { id: 1, nameZh: "红土地", nameEn: "Red soil", growMult: 1, yieldMult: 1.2, xpMult: 1, cost: 2000, level: 2 },
+  { id: 2, nameZh: "黑土地", nameEn: "Black soil", growMult: 0.9, yieldMult: 1.5, xpMult: 1, cost: 10000, level: 4 },
+  { id: 3, nameZh: "金土地", nameEn: "Gold soil", growMult: 0.8, yieldMult: 2, xpMult: 1.2, cost: 30000, level: 6 },
 ];
 
 export function gradeDef(grade: number): GradeDef {
@@ -850,12 +957,19 @@ export interface Planted {
   watered: boolean;
   /** 增产签（旧版遗留）：下次收获金币 ×1.5，收获后消耗。 */
   bonus?: boolean;
-  /** 道具水：本茬已用过一次（-10% 生长时间）。 */
+  /** 道具水：本茬已用过一次（缩短 10 分钟）。 */
   boostWater?: boolean;
+  /** 化肥：本茬已用过一次（缩短 30 分钟）。 */
+  fertilized?: boolean;
+  /** 蓄水桶：本茬免疫干旱。 */
+  droughtProof?: boolean;
+  /** 十二花神：种下时按账号等级锁定的收获金币/经验基数，避免生长期间升级造成预期不一致。 */
+  activityCoins?: number;
+  activityXp?: number;
 }
 
 export interface CropStat {
-  /** 该作物累计收获次数（熟练度按此计算：每 100 次 +1 级）。 */
+  /** 该作物累计收获次数。 */
   harvests: number;
   /** 其中大丰收次数。 */
   big: number;
@@ -868,22 +982,124 @@ export interface FarmStats {
   watered: number;
   harvested: number;
   bigHarvests: number;
-  /** 每种作物的收获统计（收获图鉴 + 熟练度）。 */
+  /** 每种作物的收获统计。 */
   perCrop: Record<string, CropStat>;
 }
 
-/** 熟练度等级：单个作物每收获 100 次 +1 级。 */
-export function profLevel(harvests: number): number {
-  return Math.min(10, Math.floor(Math.max(0, harvests) / 100));
+/** 活跃统计：只累计插件页面处于前台的时间与自然日，不记录后台/关闭期间。 */
+export interface ActivityStats {
+  /** 累计页面前台打开毫秒数。 */
+  totalMs: number;
+  /** 累计游玩天数（设备本地自然日，去过重）。 */
+  days: number;
+  /** 截至 lastDay 的连续游玩天数。 */
+  currentStreak: number;
+  /** 历史最长连续游玩天数。 */
+  bestStreak: number;
+  /** 最近一次打开页面的本地自然日（YYYY-MM-DD）。 */
+  lastDay?: string;
+  /** 当前统计的自然月（YYYY-MM），用于十二花神「每月上线 10 天」判定。 */
+  month?: string;
+  /** 该自然月内活跃的自然日天数（非连续累计）。 */
+  monthDays?: number;
 }
 
-/** 熟练度加成：每级该作物收获金币 +10%。 */
-export function profMult(level: number): number {
-  return 1 + Math.min(10, Math.max(0, level)) * 0.1;
+export function defaultActivity(): ActivityStats {
+  return { totalMs: 0, days: 0, currentStreak: 0, bestStreak: 0, monthDays: 0 };
+}
+
+function monthOfDay(day: string): string {
+  return day.split("-").slice(0, 2).join("-");
+}
+export function monthKey(now = Date.now()): string {
+  const d = new Date(now);
+  return `${d.getFullYear()}-${d.getMonth() + 1}`;
+}
+/** 当前自然月已经活跃的天数；跨月自动归零。 */
+export function activeMonthDays(activity: ActivityStats | undefined, now = Date.now()): number {
+  if (!activity || activity.month !== monthKey(now)) return 0;
+  return Math.max(0, activity.monthDays ?? 0);
+}
+
+export function normalizeActivity(raw: unknown): ActivityStats {
+  const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const lastDay =
+    typeof obj.lastDay === "string" && /^\d{4}-\d{1,2}-\d{1,2}$/.test(obj.lastDay) ? obj.lastDay : undefined;
+  const currentStreak = lastDay ? Math.max(1, toNonNegativeInt(obj.currentStreak, 1)) : 0;
+  const month =
+    typeof obj.month === "string" && /^\d{4}-\d{1,2}$/.test(obj.month)
+      ? obj.month
+      : lastDay
+        ? monthOfDay(lastDay)
+        : undefined;
+  const monthDays = month ? Math.min(31, Math.max(1, toNonNegativeInt(obj.monthDays, 1))) : 0;
+  return {
+    totalMs: toNonNegativeInt(obj.totalMs, 0),
+    days: lastDay ? Math.max(1, toNonNegativeInt(obj.days, 1)) : 0,
+    currentStreak,
+    bestStreak: Math.max(currentStreak, toNonNegativeInt(obj.bestStreak, currentStreak)),
+    lastDay,
+    month,
+    monthDays,
+  };
+}
+
+function dayIndex(day: string): number {
+  const [y, m, d] = day.split("-").map(Number);
+  return Date.UTC(y!, (m ?? 1) - 1, d ?? 1) / 86400000;
+}
+
+/** 记录一次前台活跃：换日时累计游玩天数/连续天数、当月活跃天数，并累加本次前台时长。 */
+export function recordActivity(state: FarmState, now = Date.now(), addMs = 0): FarmState {
+  const base = state.activity ?? defaultActivity();
+  const today = localDay(now);
+  const ym = monthKey(now);
+  let { days, currentStreak, bestStreak, lastDay, month, monthDays } = base;
+  monthDays = Math.max(0, monthDays ?? 0);
+  if (lastDay !== today) {
+    const gap = lastDay ? dayIndex(today) - dayIndex(lastDay) : Number.NaN;
+    currentStreak = gap === 1 ? currentStreak + 1 : 1;
+    days += 1;
+    lastDay = today;
+    bestStreak = Math.max(bestStreak, currentStreak);
+    if (month === ym) monthDays = Math.min(31, monthDays + 1);
+    else {
+      month = ym;
+      monthDays = 1;
+    }
+  } else if (month !== ym || monthDays < 1) {
+    // 旧存档或首次跨月当天打开但还没有当月记录：今天至少算 1 天。
+    month = ym;
+    monthDays = 1;
+  }
+  const extra = Number.isFinite(addMs) ? Math.max(0, addMs) : 0;
+  let next: FarmState = {
+    ...state,
+    activity: {
+      totalMs: Math.max(0, Math.floor(base.totalMs + extra)),
+      days,
+      currentStreak,
+      bestStreak,
+      lastDay,
+      month,
+      monthDays,
+    },
+  };
+  if (monthDays >= FLOWER_REQUIRED_DAYS) {
+    next = unlockFlowerForMonth(next, new Date(now).getMonth() + 1);
+  }
+  return next;
+}
+
+/** 当前仍有效的连续游玩天数：昨天来过但今天还没打开，连续记录暂不中断。 */
+export function streakNow(activity: ActivityStats | undefined, now = Date.now()): number {
+  if (!activity?.lastDay) return 0;
+  const gap = dayIndex(localDay(now)) - dayIndex(activity.lastDay);
+  return gap === 0 || gap === 1 ? activity.currentStreak : 0;
 }
 
 export interface FarmState {
-  /** 存档版本：6 = 合并精简作物和收获数，熟练度按新上限派生。 */
+  /** 存档版本：6 = 合并精简作物和收获数；2.7.0 起追加 activity 活跃统计。 */
   version: 6;
   coins: number;
   xp: number;
@@ -892,17 +1108,19 @@ export interface FarmState {
   plots: (Planted | null)[];
   /** 每块地的品阶，0 普通 → 3 金土地。 */
   grades: PlotGrade[];
-  /** 每块地是否已装自动喷灌（种下即自动浇水）。 */
-  sprinklers: boolean[];
   /** 旧版字段：2.2.6 及以前只记道具水的当日购买数，读取时迁移进 propBought。 */
   waterDay?: string;
   waterBought?: number;
   /** 限购道具的当日购买数：道具水 / 化肥，按设备本地自然日重置。 */
   propDay?: string;
   propBought?: Partial<Record<"water2" | "fert1", number>>;
-  /** 节日限定作物的当日种植数：cropId → 次数，按设备本地自然日重置。 */
+  /** 活动作物（节日限定 / 十二花神）的当日种植数：cropId → 次数，按设备本地自然日重置。 */
   festDay?: string;
   festPlanted?: Record<string, number>;
+  /** 已永久解锁的十二花神作物 id（每月活跃 10 天解锁当月花神）。 */
+  flowersUnlocked?: string[];
+  /** 种过的作物 id（只要种过就点亮图鉴，后续铲掉/收获都不熄灭）。 */
+  grownCrops?: string[];
   /** 道具库存：购买入库存，使用时消耗。 */
   props: Partial<Record<PropId, number>>;
   /** 当前进行中的持续事件（干旱 / 害虫）。 */
@@ -910,6 +1128,8 @@ export interface FarmState {
   /** 下一轮事件检查时刻（每 10 分钟一轮，逐块 20% 概率）。 */
   nextEventAt?: number;
   stats: FarmStats;
+  /** 活跃统计（2.7.0 新增，旧存档缺省为 0）。 */
+  activity?: ActivityStats;
   createdAt: number;
 }
 
@@ -922,9 +1142,11 @@ export function defaultState(now = Date.now()): FarmState {
     unlocked: START_PLOTS,
     plots: Array.from({ length: PLOT_COUNT }, () => null),
     grades: Array.from({ length: PLOT_COUNT }, () => 0 as PlotGrade),
-    sprinklers: Array.from({ length: PLOT_COUNT }, () => false),
     events: [],
+    flowersUnlocked: [],
+    grownCrops: [],
     stats: { planted: 0, watered: 0, harvested: 0, bigHarvests: 0, perCrop: {} },
+    activity: defaultActivity(),
     createdAt: now,
   };
 }
@@ -948,7 +1170,24 @@ function normalizePlanted(raw: unknown, now: number): Planted | null {
   if (readyAt < plantedAt) readyAt = plantedAt + def.growMs;
   const maxRemain = Math.max(def.growMs * 2, 48*3600000);
   if (readyAt > now + maxRemain) readyAt = now + def.growMs;
-  return { crop: crop as CropId, plantedAt, readyAt, watered: item.watered === true, bonus: item.bonus === true, boostWater: item.boostWater === true };
+  return {
+    crop: crop as CropId,
+    plantedAt,
+    readyAt,
+    watered: item.watered === true,
+    bonus: item.bonus === true,
+    boostWater: item.boostWater === true,
+    fertilized: item.fertilized === true,
+    droughtProof: item.droughtProof === true,
+    activityCoins:
+      typeof item.activityCoins === "number" && Number.isFinite(item.activityCoins) && item.activityCoins > 0
+        ? Math.round(item.activityCoins)
+        : undefined,
+    activityXp:
+      typeof item.activityXp === "number" && Number.isFinite(item.activityXp) && item.activityXp > 0
+        ? Math.round(item.activityXp)
+        : undefined,
+  };
 }
 
 // v2.1 base sale prices for one-time compensation of existing crops.
@@ -1007,8 +1246,6 @@ export function normalizeState(raw: unknown, now = Date.now()): FarmState {
       : { i: idx, kind, at: num(r.at), startAt: num(r.startAt) };
     events.push(clean);
   }
-  const rawSpr = Array.isArray(obj.sprinklers) ? obj.sprinklers : [];
-  const sprinklers = Array.from({ length: PLOT_COUNT }, (_, k) => rawSpr[k] === true);
   const rawProps = obj.props && typeof obj.props === "object" && !Array.isArray(obj.props) ? (obj.props as Record<string, unknown>) : {};
   const props: Partial<Record<PropId, number>> = {};
   for (const pr of PROPS) {
@@ -1032,21 +1269,35 @@ export function normalizeState(raw: unknown, now = Date.now()): FarmState {
   const festPlanted: Record<string, number> = {};
   if (obj.festDay === today) {
     for (const [k, v] of Object.entries(rawFest)) {
-      if (!CROP_BY_ID[k]?.fest) continue;
+      if (!CROP_BY_ID[k]?.fest && !CROP_BY_ID[k]?.flower) continue;
       const n = Math.min(FEST_DAILY_LIMIT, toNonNegativeInt(v, 0));
       if (n > 0) festPlanted[k] = n;
     }
   }
-  return {
+  const rawFlowers = Array.isArray(obj.flowersUnlocked) ? obj.flowersUnlocked : [];
+  const flowersUnlocked = [
+    ...new Set(
+      rawFlowers.filter((k): k is string => typeof k === "string" && Boolean(CROP_BY_ID[k]?.flower)),
+    ),
+  ];
+  const rawGrown = Array.isArray(obj.grownCrops) ? obj.grownCrops : [];
+  const grownSet = new Set(rawGrown.filter((k): k is string => typeof k === "string" && Object.hasOwn(CROP_BY_ID, k)));
+  // 旧存档没有 grownCrops：用历史收获记录和当前在田作物回填「种过」。
+  for (const [id, v] of Object.entries(perCrop)) if (v.harvests > 0) grownSet.add(id);
+  for (const pl of plots) if (pl) grownSet.add(pl.crop);
+  const grownCrops = [...grownSet];
+  const activity = normalizeActivity(obj.activity);
+  let state: FarmState = {
     version: 6,
     propDay: today, propBought,
     festDay: today, festPlanted,
+    flowersUnlocked,
+    grownCrops,
     coins: toNonNegativeInt(obj.coins, 30)+compensation,
     xp: toNonNegativeInt(obj.xp, 0),
     unlocked,
     plots,
     grades,
-    sprinklers,
     props,
     events,
     stats: {
@@ -1057,14 +1308,24 @@ export function normalizeState(raw: unknown, now = Date.now()): FarmState {
       perCrop,
       specimens,
     },
+    activity,
     createdAt: typeof obj.createdAt === "number" && Number.isFinite(obj.createdAt) ? obj.createdAt : now,
   };
+  if (activity.month === monthKey(now) && (activity.monthDays ?? 0) >= FLOWER_REQUIRED_DAYS) {
+    state = unlockFlowerForMonth(state, new Date(now).getMonth() + 1);
+  }
+  return state;
 }
 
-/** 升到 level 需要的累计经验：1 级 0，2 级 25，3 级 75，4 级 150…… */
+/** 账号升到 level 需要的累计经验：need(L)=round(10·L^1.6)，L=1..59；1 级 0。 */
+const XP_TABLE: number[] = (() => {
+  const t = [0];
+  for (let l = 1; l < 60; l++) t.push(t[l - 1]! + Math.round(10 * l ** 1.6));
+  return t;
+})();
 export function xpForLevel(level: number): number {
   if (level <= 1) return 0;
-  return Math.round((25 * (level - 1) * level) / 2);
+  return XP_TABLE[Math.min(60, Math.floor(level)) - 1] ?? XP_TABLE[59]!;
 }
 
 export interface LevelInfo {
@@ -1148,30 +1409,38 @@ export function formatDuration(ms: number, lang: Lang): string {
 
 export function plant(state: FarmState, index: number, cropId: CropId, now = Date.now()):
   | { ok: true; state: FarmState; def: CropDef }
-  | { ok: false; reason: "locked" | "occupied" | "level" | "season" | "coins" | "limit"; def: CropDef } {
+  | { ok: false; reason: "locked" | "occupied" | "level" | "season" | "coins" | "limit" | "flower"; def: CropDef } {
   const def = Object.hasOwn(CROP_BY_ID,cropId) ? CROP_BY_ID[cropId]! : CROP_BY_ID.weeds!;
   if (def.fest && !festivalActive(def.fest,now)) return {ok:false, reason:"season",def};
-  if (def.fest && festLeft(state, def.id, now) <= 0) return {ok:false, reason:"limit",def};
+  if (def.flower && !flowerUnlocked(state, def)) return {ok:false, reason:"flower",def};
+  if ((def.fest || def.flower) && festLeft(state, def.id, now) <= 0) return {ok:false, reason:"limit",def};
   if (index < 0 || index >= PLOT_COUNT || index >= state.unlocked) return { ok: false, reason: "locked", def };
   if (state.plots[index]) return { ok: false, reason: "occupied", def };
-  if (!def.fest && levelInfo(state.xp).level < def.level) return { ok: false, reason: "level", def };
-  if (state.coins < def.cost) return { ok: false, reason: "coins", def };
+  const lv = levelInfo(state.xp).level;
+  if (!def.fest && !def.flower && lv < def.level) return { ok: false, reason: "level", def };
+  const cost = cropCost(def, lv);
+  if (state.coins < cost) return { ok: false, reason: "coins", def };
   const plots = state.plots.slice();
-  const autoWater = state.sprinklers[index] === true;
   const baseReady = now + growTimeMs(def, state.grades[index] ?? 0);
-  plots[index] = { crop: def.id, plantedAt: now, readyAt: autoWater ? baseReady - Math.round(def.growMs * 0.05) : baseReady, watered: autoWater };
+  plots[index] = {
+    crop: def.id, plantedAt: now, readyAt: baseReady, watered: false,
+    ...(def.flower ? { activityCoins: cropPrice(def, lv), activityXp: cropXp(def, lv) } : {}),
+  };
   const today = localDay(now);
-  const festFields = def.fest
+  const eventFields = def.fest || def.flower
     ? { festDay: today, festPlanted: { ...(state.festDay === today ? state.festPlanted ?? {} : {}), [def.id]: (state.festDay === today ? state.festPlanted?.[def.id] ?? 0 : 0) + 1 } }
     : {};
+  const grown = state.grownCrops ?? [];
+  const grownCrops = grown.includes(def.id) ? grown : [...grown, def.id];
   return {
     ok: true,
     def,
     state: {
       ...state,
-      coins: state.coins - def.cost,
+      coins: state.coins - cost,
       plots,
-      ...festFields,
+      ...eventFields,
+      grownCrops,
       stats: { ...state.stats, planted: state.stats.planted + 1 },
     },
   };
@@ -1220,12 +1489,6 @@ export interface HarvestResult {
   xp: number;
   levelBefore: number;
   levelAfter: number;
-  /** 本次收获前的熟练度等级。 */
-  profBefore: number;
-  /** 本次收获后的熟练度等级（含本次）。 */
-  profAfter: number;
-  /** 本次收获使用的熟练度金币加成倍率（1 + 0.1 × profAfter）。 */
-  profBonus: number;
 }
 
 export function harvest(
@@ -1242,17 +1505,15 @@ export function harvest(
   const gd = gradeDef(state.grades[index] ?? 0);
   const double = rng() < 0.12;
   const prevStat = state.stats.perCrop[planted.crop] ?? { harvests: 0, big: 0 };
-  // 保底作物（狗尾草）同样吃熟练度加成：底价只有 2 金币，+10% 会被四舍五入吃掉，实际无通胀风险
-  const profBefore = profLevel(prevStat.harvests);
-  const profAfter = profLevel(prevStat.harvests + 1);
-  const profBonus = profMult(profAfter);
   const bonus = planted.bonus === true;
   // 害虫惩罚：只要害虫还在地块上，收获时就按种类结算（驱逐/杀虫剂后无惩罚）
   const pest = (state.events ?? []).find((e) => e.i === index && e.kind === "pest");
   const pestBug = pest ? bugDef(pest.bug) : null;
   const pestActive = Boolean(pest && pestBug);
-  const coins = Math.round(Math.round(def.price * gd.yieldMult * profBonus) * (bonus ? 1.5 : 1)) * (double ? 2 : 1) * (pestActive ? pestBug!.goldPenalty : 1);
-  const xp = Math.round((double ? def.xp * 1.5 : def.xp) * (pestActive ? pestBug!.xpPenalty : 1));
+  const basePrice = planted.activityCoins ?? def.price;
+  const baseXp = planted.activityXp ?? def.xp;
+  const coins = Math.round(Math.round(basePrice * gd.yieldMult) * (bonus ? 1.5 : 1)) * (double ? 2 : 1) * (pestActive ? pestBug!.goldPenalty : 1);
+  const xp = Math.round((double ? baseXp * 1.5 : baseXp) * gd.xpMult * (pestActive ? pestBug!.xpPenalty : 1));
   const result = { coins: Math.round(coins), xp, pestPenalty: pestActive, pestBug: pestActive ? pestBug : null };
   const levelBefore = levelInfo(state.xp).level;
   const nextXp = state.xp + xp;
@@ -1275,7 +1536,7 @@ export function harvest(
       },
     },
   };
-  return { ok: true, result: { ...result, state: next, def, grade: gd, double, bonus, coins: Math.round(coins), levelBefore, levelAfter, profBefore, profAfter, profBonus } };
+  return { ok: true, result: { ...result, state: next, def, grade: gd, double, bonus, coins: Math.round(coins), levelBefore, levelAfter } };
 }
 
 /** 升级一块已开垦土地的品阶：普通 → 红 → 黑 → 金。只能在空地上升级。 */

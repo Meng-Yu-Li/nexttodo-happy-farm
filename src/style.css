@@ -301,6 +301,36 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.field-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-power {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--nt-primary) 35%, var(--nt-outline-variant));
+  background: color-mix(in srgb, var(--nt-surface) 82%, transparent);
+  color: var(--nt-text);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.field-power .farm-art {
+  width: 12px;
+  height: 12px;
+}
+
+.field-power:active {
+  transform: scale(0.96);
+}
+
 .field-note {
   font-size: 10.5px;
   color: var(--nt-text-variant);
@@ -374,26 +404,116 @@ button:focus-visible {
   color: var(--nt-text-variant);
 }
 
-/* ---------- 土地品阶：普通 → 红土地 → 黑土地 → 金土地 ---------- */
+/* ---------- 土地品阶 Lv.1~Lv.4：边框角饰 ---------- */
+.plot.g0 {
+  border-color: color-mix(in srgb, var(--nt-outline) 55%, var(--farm-soil-deep));
+  box-shadow: inset 0 3px 8px color-mix(in srgb, var(--nt-text) 14%, transparent),
+    0 3px 8px color-mix(in srgb, var(--nt-text) 10%, transparent);
+}
+
 .plot.g1 {
   background:
-    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--nt-error) 26%, var(--farm-soil-line)) 15px 17px),
-    linear-gradient(155deg, color-mix(in srgb, var(--nt-error) 22%, var(--farm-soil)) 0%, color-mix(in srgb, var(--nt-error) 34%, var(--farm-soil-deep)) 100%);
+    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--fq-land-red-deep) 26%, transparent) 15px 17px),
+    linear-gradient(155deg, color-mix(in srgb, var(--fq-land-red) 40%, var(--farm-soil)) 0%, color-mix(in srgb, var(--fq-land-red-deep) 56%, var(--farm-soil-deep)) 100%);
+  border: 2.5px solid var(--fq-land-red);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fq-land-red-soft) 88%, transparent),
+    inset 0 0 0 3.5px color-mix(in srgb, var(--fq-land-red-deep) 70%, transparent),
+    0 3px 10px color-mix(in srgb, var(--fq-land-red-deep) 30%, transparent);
+  --corner-color: var(--fq-land-red-soft);
 }
 
 .plot.g2 {
   background:
-    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--nt-text) 22%, transparent) 15px 17px),
-    linear-gradient(155deg, color-mix(in srgb, var(--nt-text) 34%, var(--farm-soil)) 0%, color-mix(in srgb, var(--nt-text) 52%, var(--farm-soil-deep)) 100%);
+    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--fq-land-gold) 18%, transparent) 15px 17px),
+    linear-gradient(155deg, color-mix(in srgb, var(--fq-land-black) 62%, var(--farm-soil-deep)) 0%, color-mix(in srgb, var(--fq-land-black-deep) 86%, var(--farm-soil-deep)) 100%);
+  border: 2.5px solid var(--fq-land-black);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fq-land-gold) 74%, transparent),
+    inset 0 0 0 3.5px color-mix(in srgb, var(--fq-land-gold) 24%, transparent),
+    0 3px 10px color-mix(in srgb, var(--fq-land-black-deep) 34%, transparent);
+  --corner-color: var(--fq-land-gold);
 }
 
+.plot.g3 {
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--fq-land-gold-soft) 75%, transparent) 0 1px, transparent 1.6px) 0 0 / 18px 18px,
+    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--fq-land-gold-deep) 28%, transparent) 15px 17px),
+    linear-gradient(155deg, color-mix(in srgb, var(--fq-land-gold) 58%, var(--farm-soil)) 0%, color-mix(in srgb, var(--fq-land-gold-deep) 70%, var(--farm-soil-deep)) 100%);
+  border: 2.5px solid var(--fq-land-gold);
+  box-shadow: inset 0 0 0 1.5px var(--fq-land-gold-soft),
+    inset 0 0 0 3.5px color-mix(in srgb, var(--fq-land-gold-deep) 55%, transparent),
+    0 0 0 1px var(--fq-land-gold-deep),
+    0 4px 14px color-mix(in srgb, var(--fq-land-gold-deep) 40%, transparent);
+  --corner-color: var(--fq-land-gold-soft);
+}
+
+.plot.g1::after,
+.plot.g2::after,
+.plot.g3::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  z-index: 0;
+  border-radius: 10px;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color));
+  background-size:
+    10px 1.5px, 1.5px 10px,
+    10px 1.5px, 1.5px 10px,
+    10px 1.5px, 1.5px 10px,
+    10px 1.5px, 1.5px 10px;
+  background-position:
+    top left, top left,
+    top right, top right,
+    bottom left, bottom left,
+    bottom right, bottom right;
+  background-repeat: no-repeat;
+  opacity: 0.9;
+}
+
+.plot.g3::after {
+  background-image:
+    linear-gradient(135deg, var(--fq-land-gold-soft) 0 48%, transparent 50%),
+    linear-gradient(225deg, var(--fq-land-gold-soft) 0 48%, transparent 50%),
+    linear-gradient(45deg, var(--fq-land-gold-soft) 0 48%, transparent 50%),
+    linear-gradient(315deg, var(--fq-land-gold-soft) 0 48%, transparent 50%),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color)),
+    linear-gradient(var(--corner-color), var(--corner-color));
+  background-size:
+    11px 11px, 11px 11px, 11px 11px, 11px 11px,
+    10px 1.5px, 1.5px 10px,
+    10px 1.5px, 1.5px 10px,
+    10px 1.5px, 1.5px 10px,
+    10px 1.5px, 1.5px 10px;
+  background-position:
+    top left, top right, bottom left, bottom right,
+    top left, top left,
+    top right, top right,
+    bottom left, bottom left,
+    bottom right, bottom right;
+  background-repeat: no-repeat;
+  opacity: 0.96;
+}
 
 .plot.g1 .plot-btn.watered,
 .plot.g2 .plot-btn.watered,
 .plot.g3 .plot-btn.watered {
-  color: var(--nt-surface);
-  background: color-mix(in srgb, var(--nt-text) 30%, transparent);
-  border-color: color-mix(in srgb, var(--nt-surface) 45%, transparent);
+  color: var(--nt-text);
+  background: color-mix(in srgb, var(--nt-surface) 74%, transparent);
+  border-color: color-mix(in srgb, var(--nt-surface) 55%, transparent);
 }
 
 .plot.g1 .plot-progress,
@@ -402,53 +522,97 @@ button:focus-visible {
   background: color-mix(in srgb, var(--nt-surface) 28%, transparent);
 }
 
-.plot.g1 .plot-no,
-.plot.g2 .plot-no,
-.plot.g3 .plot-no {
-  color: var(--nt-surface);
-  background: color-mix(in srgb, var(--nt-text) 45%, transparent);
+.plot.g1 .plot-no {
+  color: var(--fq-land-red-soft);
+  background: color-mix(in srgb, var(--fq-land-red-deep) 84%, transparent);
 }
 
-.plot.g3 {
-  background:
-    repeating-linear-gradient(180deg, transparent 0 15px, color-mix(in srgb, var(--nt-warn) 42%, transparent) 15px 17px),
-    linear-gradient(155deg, color-mix(in srgb, var(--nt-warn) 42%, var(--farm-soil)) 0%, color-mix(in srgb, var(--nt-warn) 62%, var(--farm-soil-deep)) 100%);
-  border-color: color-mix(in srgb, var(--nt-warn) 55%, var(--nt-surface));
-  box-shadow: inset 0 4px 10px color-mix(in srgb, var(--nt-text) 14%, transparent),
-    0 0 0 2px color-mix(in srgb, var(--nt-warn) 35%, transparent),
-    0 6px 16px color-mix(in srgb, var(--nt-warn) 26%, transparent);
+.plot.g2 .plot-no {
+  color: var(--fq-land-gold-soft);
+  background: color-mix(in srgb, var(--fq-land-black-deep) 88%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fq-land-gold) 55%, transparent);
+}
+
+.plot.g3 .plot-no {
+  color: var(--nt-on-warn, var(--fq-land-black-deep));
+  background: linear-gradient(145deg, var(--fq-land-gold-soft), var(--fq-land-gold));
+}
+
+.plot.g3 .plot-btn.harvest {
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--fq-land-gold-deep) 40%, transparent);
 }
 
 .plot-grade {
   position: absolute;
   top: 4px;
   right: 4px;
-  z-index: 2;
-  font-size: 9.5px;
-  font-weight: 800;
+  z-index: 3;
+  font-size: 8px;
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -0.1px;
   border-radius: 999px;
-  padding: 1px 6px;
-  color: var(--nt-surface);
-  background: color-mix(in srgb, var(--nt-error) 78%, var(--nt-text));
+  padding: 2px 5px;
+  white-space: nowrap;
+  color: var(--nt-text-variant);
+  background: color-mix(in srgb, var(--nt-surface) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nt-outline) 60%, transparent);
+}
+
+.plot-grade.g1 {
+  color: var(--fq-land-red-soft);
+  background: color-mix(in srgb, var(--fq-land-red-deep) 88%, transparent);
+  border-color: color-mix(in srgb, var(--fq-land-red-soft) 70%, transparent);
 }
 
 .plot-grade.g2 {
-  background: color-mix(in srgb, var(--nt-text) 88%, var(--nt-surface));
+  color: var(--fq-land-gold-soft);
+  background: color-mix(in srgb, var(--fq-land-black-deep) 90%, transparent);
+  border-color: color-mix(in srgb, var(--fq-land-gold) 70%, transparent);
 }
 
 .plot-grade.g3 {
-  background: linear-gradient(180deg, var(--nt-warn), color-mix(in srgb, var(--nt-warn) 72%, var(--nt-text)));
-  color: var(--nt-on-warn, var(--nt-surface));
-  box-shadow: 0 1px 5px color-mix(in srgb, var(--nt-warn) 45%, transparent);
+  color: var(--nt-on-warn, var(--fq-land-black-deep));
+  background: linear-gradient(180deg, var(--fq-land-gold-soft), var(--fq-land-gold));
+  border-color: var(--fq-land-gold-soft);
+  box-shadow: 0 1px 5px color-mix(in srgb, var(--fq-land-gold-deep) 45%, transparent);
 }
 
 .plot-btn.upgrade {
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  max-width: 100%;
   background: color-mix(in srgb, var(--nt-warn) 16%, var(--nt-surface));
   color: var(--nt-text);
   border: 1px solid color-mix(in srgb, var(--nt-warn) 45%, var(--nt-surface));
-  padding: 2px 6px;
 }
 
+.plot-btn.upgrade .up-name {
+  font-size: 10px;
+  font-weight: 850;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.plot-btn.upgrade .up-gain {
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--nt-text-variant);
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+
+.plot-btn.upgrade .up-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.15;
+}
 
 /* ---------- 种子铺：搜索 / 筛选 / 未解锁横条 ---------- */
 .seed-controls {
@@ -536,82 +700,200 @@ button:focus-visible {
   transform: scale(0.97);
 }
 
-.harvest-list {
-  max-height: 46vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-right: 2px;
+/* ---------- 农场统计 ---------- */
+.stats-sheet {
+  max-height: 88dvh;
 }
 
-.harvest-row {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  background: var(--nt-surface-container);
-  border-radius: 14px;
-  padding: 9px 10px;
-}
-
-.harvest-emoji {
-  font-size: 22px;
-  line-height: 1.2;
-  margin-top: 1px;
-}
-
-.harvest-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.harvest-name {
-  font-size: 12.5px;
-  font-weight: 800;
-  color: var(--nt-text);
+.stats-sec-title {
+  margin: 12px 2px 7px;
+  font-size: 12px;
+  font-weight: 850;
+  color: var(--nt-text-variant);
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 5px;
 }
 
-.prof-chip {
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--nt-surface);
-  background: linear-gradient(180deg, var(--nt-warn), color-mix(in srgb, var(--nt-warn) 70%, var(--nt-text)));
-  border-radius: 999px;
-  padding: 1px 7px;
+.stats-sec-title .farm-art {
+  width: 15px;
+  height: 15px;
 }
 
-.harvest-meta {
+.stats-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stats-tile {
+  min-width: 0;
+  padding: 10px 11px 9px;
+  border-radius: 16px;
+  border: 1px solid var(--nt-outline-variant);
+  background: var(--nt-surface-container);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stats-tile.full {
+  grid-column: 1 / -1;
+}
+
+.stats-tile-lbl {
   font-size: 11px;
+  font-weight: 750;
   color: var(--nt-text-variant);
-  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stats-tile-num {
+  font-size: 22px;
+  line-height: 1.18;
+  font-weight: 900;
+  color: var(--nt-text);
   font-variant-numeric: tabular-nums;
 }
 
-.prof-track {
-  height: 5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--nt-text) 12%, transparent);
-  overflow: hidden;
-  margin-top: 5px;
+.stats-tile-num small {
+  margin-left: 3px;
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--nt-text-variant);
 }
 
-.prof-track > i {
+.stats-tile-num.duration {
+  font-size: 19px;
+}
+
+.stats-tile-sub {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--nt-text-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-progress-card {
+  margin-bottom: 8px;
+  padding: 10px 11px;
+  border-radius: 16px;
+  border: 1px solid var(--nt-outline-variant);
+  background: var(--nt-surface-container);
+}
+
+.stats-progress-head {
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--nt-text);
+}
+
+.stats-progress-head > span {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stats-progress-head b {
+  font-size: 11.5px;
+  color: var(--nt-text-variant);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stats-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nt-text) 10%, transparent);
+  overflow: hidden;
+}
+
+.stats-bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--farm-leaf-soft), var(--nt-warn));
-  transition: width 0.3s ease;
+  background: linear-gradient(90deg, var(--farm-leaf-soft), var(--nt-primary));
+  transition: width 0.25s ease;
 }
 
-.prof-note {
-  font-size: 9.5px;
+.stats-bar.bug i {
+  background: linear-gradient(90deg, var(--nt-warn), var(--nt-error));
+}
+
+.stats-progress-note {
+  margin: 6px 0 0;
+  font-size: 10.5px;
   color: var(--nt-text-variant);
-  margin-top: 3px;
+}
+
+.specimen-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.specimen-chip {
+  min-width: 0;
+  padding: 5px 2px 4px;
+  border-radius: 11px;
+  border: 1px dashed var(--nt-outline-variant);
+  background: color-mix(in srgb, var(--nt-text) 5%, transparent);
+  color: var(--nt-text-variant);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.specimen-chip.got {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--nt-primary) 45%, var(--nt-outline-variant));
+  background: color-mix(in srgb, var(--nt-primary) 8%, var(--nt-surface));
+  color: var(--nt-text);
+}
+
+.specimen-ico {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.specimen-chip.got .specimen-ico {
+  filter: none;
+  opacity: 1;
+}
+
+.specimen-ico .farm-art {
+  width: 22px;
+  height: 22px;
+}
+
+.specimen-name {
+  font-size: 9.5px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.specimen-n {
+  font-size: 9px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+.stats-sheet .dex-hint {
+  margin-top: 4px;
 }
 
 .grade-note {
@@ -664,6 +946,12 @@ button:focus-visible {
 
 .plot.growing .plot-emoji {
   animation: sway 3.2s ease-in-out infinite;
+}
+
+/* 生长中的作物用灰色成品轮廓表示，成熟后恢复彩色 */
+.plot-emoji.preview .farm-art {
+  filter: grayscale(1) saturate(0) contrast(1.06);
+  opacity: 0.8;
 }
 
 .plot.mature .plot-emoji {
@@ -1037,6 +1325,11 @@ button:focus-visible {
   color: var(--nt-warn);
 }
 
+.seed-tag.flower {
+  background: color-mix(in srgb, var(--nt-warn) 14%, var(--nt-surface));
+  color: color-mix(in srgb, var(--nt-warn) 78%, var(--nt-text));
+}
+
 .seed-meta {
   font-size: 10.5px;
   color: var(--nt-text-variant);
@@ -1325,9 +1618,9 @@ button:focus-visible {
 
 .plot-event {
   position: absolute;
-  top: 4px;
-  left: 34px;
-  z-index: 2;
+  top: 24px;
+  left: 5px;
+  z-index: 3;
   font-size: 15px;
   line-height: 1;
   padding: 3px 4px;
@@ -1358,13 +1651,6 @@ button:focus-visible {
 .seed-tag.fest {
   background: color-mix(in srgb, var(--nt-error) 12%, var(--nt-surface));
   color: var(--nt-error);
-}
-
-.seed-prof {
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--nt-warn);
-  font-variant-numeric: tabular-nums;
 }
 
 .quick-plant {
@@ -1411,6 +1697,14 @@ button:focus-visible {
 
 .prop-item.poor {
   opacity: 0.55;
+}
+
+.prop-item.locked {
+  opacity: 0.72;
+}
+
+.prop-item.locked .prop-emoji {
+  filter: grayscale(1);
 }
 
 .prop-emoji {
@@ -1522,6 +1816,7 @@ button:focus-visible {
 }
 
 .farm-art { width:1.2em; height:1.2em; vertical-align:middle; flex:none; pointer-events:none; color:var(--nt-primary); }
+img.farm-art { object-fit:contain; user-select:none; -webkit-user-drag:none; }
 .plot-emoji .farm-art,.plot-empty-icon .farm-art { width:48px;height:48px; }
 .seed-emoji .farm-art,.prop-emoji .farm-art,.harvest-emoji .farm-art { width:32px;height:32px; }
 .seed-pages { grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px; }
@@ -1530,8 +1825,355 @@ button:focus-visible {
 .plot-empty-icon {width:48px;height:48px;border:0;margin:0;line-height:1;}
 .plot-title,.plot-timer {background:color-mix(in srgb,var(--nt-surface) 86%,transparent);color:var(--nt-text);border-radius:9px;padding:1px 4px;max-width:100%;white-space:normal;text-align:center}
 .plot-emoji {filter:none}
+.seed-links {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.seed-links .festival-link {flex:1 1 140px;text-align:center;margin-bottom:0}
 .festival-link {display:block;background:var(--farm-gold-soft);color:var(--nt-text);padding:8px 14px;border-radius:12px;font-weight:700;margin-bottom:8px;}
 .daily-limit {display:block;color:var(--nt-primary);font-size:12px}
 .seed-card.locked {padding-bottom:28px}
 .seed-card .seed-tag.fest {white-space:normal;line-height:1.4}
 .prop-btn.buy {white-space:nowrap}
+
+/* 十二花神规则弹层与图鉴可点卡片 */
+.dex-card.clickable { cursor: pointer; }
+.dex-card.clickable:active { transform: scale(.97); }
+.dex-card.clickable:focus-visible { outline: 2px solid var(--nt-primary); outline-offset: 1px; }
+.flower-rule-head { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
+.flower-rule-art { width: 64px; height: 64px; border-radius: 16px; background: var(--nt-surface-container); display: grid; place-items: center; flex: none; overflow: hidden; }
+.flower-rule-art .farm-art, .flower-rule-art > svg { width: 56px; height: 56px; }
+.flower-rule-name { font-size: 16px; font-weight: 850; color: var(--nt-text); margin-top: 4px; }
+.flower-rule-meta { font-size: 11px; color: var(--nt-text-variant); margin-top: 2px; }
+.flower-rule-rule, .flower-rule-progress { background: var(--nt-surface-container); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.flower-rule-rule p { margin: 0 0 4px; font-size: 12px; line-height: 1.55; color: var(--nt-text); }
+.flower-rule-rule p:last-child { margin-bottom: 0; }
+.flower-rule-label { font-size: 11px !important; font-weight: 800; color: var(--nt-primary) !important; }
+.flower-rule-progress .stats-progress-head { margin-bottom: 6px; }
+.flower-rule-progress .stats-progress-note { margin: 6px 0 0; }
+.flower-rule-ok { width: 100%; margin-top: 4px; }
+
+/* 点害虫后的快捷弹层 */
+.pest-desc { margin: 0 0 10px; font-size: 12.5px; line-height: 1.55; color: var(--nt-text-variant); }
+.pest-choice { background: var(--nt-surface-container); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+.pest-choice-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pest-choice-head b { font-size: 13px; color: var(--nt-text); }
+.pest-choice-head span { font-size: 11px; font-weight: 700; color: var(--nt-primary); font-variant-numeric: tabular-nums; }
+.pest-choice-note { margin: 4px 0 8px; font-size: 11.5px; line-height: 1.5; color: var(--nt-text-variant); }
+.pest-btn { width: 100%; justify-content: center; min-height: 36px; font-size: 12px; }
+.pest-btn.spray { background: color-mix(in srgb, var(--nt-warn) 20%, var(--nt-surface)); border-color: color-mix(in srgb, var(--nt-warn) 50%, var(--nt-surface)); color: var(--nt-text); }
+.pest-later { width: 100%; justify-content: center; margin-top: 4px; background: transparent; color: var(--nt-text-variant); }
+
+/* ---------- 作物图鉴 ---------- */
+.dex-sheet {
+  max-height: 88dvh;
+}
+
+.dex-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--nt-surface-container);
+  border: 1px solid var(--nt-outline-variant);
+  overflow: hidden;
+  margin: 2px 0 10px;
+}
+
+.dex-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--nt-primary);
+  transition: width 0.25s ease;
+}
+
+.dex-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.dex-tab {
+  min-height: 34px;
+  padding: 5px 4px;
+  border-radius: 999px;
+  border: 1.5px solid var(--nt-outline-variant);
+  background: var(--nt-surface-container);
+  color: var(--nt-text-variant);
+  font-size: 10.5px;
+  font-weight: 750;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.dex-tab span {
+  font-size: 9px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.dex-tab.active {
+  background: var(--nt-primary);
+  border-color: var(--nt-primary);
+  color: var(--nt-surface);
+}
+
+.dex-tab:active {
+  transform: scale(0.97);
+}
+
+.dex-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dex-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 4px 6px;
+  border-radius: 15px;
+  background: var(--nt-surface-container);
+  border: 1.5px solid var(--nt-outline-variant);
+  min-width: 0;
+}
+
+.dex-pic {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.dex-pic .farm-art {
+  width: 56px;
+  height: 56px;
+}
+
+.dex-name {
+  max-width: 100%;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--nt-text);
+  line-height: 1.25;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dex-meta {
+  max-width: 100%;
+  font-size: 9.5px;
+  font-weight: 650;
+  color: var(--nt-text-variant);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.dex-meta .farm-art,
+.dex-meta .farm-art svg {
+  width: 10px;
+  height: 10px;
+}
+
+.dex-card.locked {
+  background: var(--nt-surface);
+  border-style: dashed;
+  opacity: 0.86;
+}
+
+.dex-card.locked .dex-pic {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.dex-card.locked .dex-name {
+  color: var(--nt-text-variant);
+  font-weight: 700;
+}
+
+.dex-hint {
+  margin: 10px 2px 0;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--nt-text-variant);
+  text-align: center;
+}
+
+@media (min-width: 480px) {
+  .dex-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+
+/* ---------- 土地地力说明 ---------- */
+.grade-sheet {
+  max-height: 88dvh;
+}
+
+.grade-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.grade-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 8px 8px;
+  border-radius: 16px;
+  background: var(--nt-surface-container);
+  border: 1.5px solid var(--nt-outline-variant);
+}
+
+.grade-card.g1 {
+  border-color: color-mix(in srgb, var(--fq-land-red) 58%, var(--nt-outline-variant));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fq-land-red) 12%, var(--nt-surface)), var(--nt-surface-container));
+}
+
+.grade-card.g2 {
+  border-color: color-mix(in srgb, var(--fq-land-black) 55%, var(--nt-outline-variant));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fq-land-black) 10%, var(--nt-surface)), var(--nt-surface-container));
+}
+
+.grade-card.g3 {
+  border-color: color-mix(in srgb, var(--fq-land-gold) 75%, var(--nt-outline-variant));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fq-land-gold) 16%, var(--nt-surface)), var(--nt-surface-container));
+}
+
+.grade-card.current {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--nt-primary) 55%, transparent);
+}
+
+.grade-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.grade-soil {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--nt-surface) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nt-outline) 35%, transparent);
+}
+
+.grade-soil .farm-art {
+  width: 28px;
+  height: 28px;
+}
+
+.grade-card.locked .grade-soil {
+  filter: grayscale(0.7);
+  opacity: 0.55;
+}
+
+.grade-card.locked .grade-title {
+  color: var(--nt-text-variant);
+}
+
+.grade-info {
+  min-width: 0;
+}
+
+.grade-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 850;
+  line-height: 1.25;
+  color: var(--nt-text);
+  white-space: nowrap;
+}
+
+.grade-lv {
+  font-size: 9px;
+  font-weight: 850;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--nt-surface);
+  border: 1px solid var(--nt-outline-variant);
+  color: var(--nt-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.grade-owned {
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  color: var(--nt-text-variant);
+}
+
+.grade-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.grade-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font-size: 10px;
+  background: color-mix(in srgb, var(--nt-surface) 65%, transparent);
+}
+
+.grade-stat-label {
+  color: var(--nt-text-variant);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.grade-stat-value {
+  color: var(--nt-text);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.grade-foot {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--nt-outline) 45%, transparent);
+  font-size: 9.5px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--nt-text-variant);
+}
+
+@media (max-width: 359px) {
+  .field-note {
+    display: none;
+  }
+
+  .plot-grade {
+    font-size: 7.5px;
+    padding: 2px 4px;
+  }
+
+  .plot-no {
+    font-size: 8px;
+    padding: 1px 3px;
+  }
+}

@@ -4,13 +4,13 @@
     "en": "Happy Farm"
   },
   "description": {
-    "zh": "种菜浇水收金币：146 种作物、节日限定、害虫标本与随机事件",
-    "en": "Plant, water, harvest: 146 crops, festival seeds, pest specimens and events"
+    "zh": "种菜浇水收金币：158 种作物、十二花神、节日限定、害虫标本与随机事件",
+    "en": "Plant, water, harvest: 158 crops, Twelve Flower Gods, festival seeds, pest specimens and events"
   },
   "author": {
     "name": "Meng-Yu-Li"
   },
-  "version": "2.2.7",
+  "version": "2.10.4",
   "api": "1.3",
   "categories": [
     "view"
@@ -19,8 +19,8 @@
   "screenshots": [
     "screenshots/phone-farm.png",
     "screenshots/phone-seeds.png",
-    "screenshots/phone-stats.png",
-    "screenshots/phone-props.png",
+    "screenshots/phone-grades.png",
+    "screenshots/phone-dex.png",
     "screenshots/desktop-farm.png"
   ],
   "screens": [
