@@ -412,14 +412,15 @@ export function settleEvents(state: FarmState, now: number): { state: FarmState;
     const end = Math.min(now, start + EVENT_DURATION_MS);
     if (end - last < 250) return ev;
     const plot = plots[ev.i];
+    if (!plot) return ev;
     const delta = end - last;
-    if (plot) {
-      if (ev.kind === "drought") {
-        plots[ev.i] = { ...plot, readyAt: plot.readyAt + delta };
-      } else {
-        const f = bugDef(ev.bug).slowFactor;
-        if (f > 0) plots[ev.i] = { ...plot, readyAt: plot.readyAt + Math.round(delta * f) };
-      }
+    if (ev.kind === "drought") {
+      plots[ev.i] = { ...plot, readyAt: plot.readyAt + delta };
+    } else {
+      const f = bugDef(ev.bug).slowFactor;
+      // 蚜虫/蝗虫/蚊子/瓢虫不拖慢生长，结算只影响收获折扣，不需要改 readyAt，也不需要推进 at
+      if (f <= 0) return ev;
+      plots[ev.i] = { ...plot, readyAt: plot.readyAt + Math.round(delta * f) };
     }
     changed = true;
     return { ...ev, startAt: start, at: end };
@@ -441,7 +442,7 @@ export interface FestDef {
   nameEn: string;
   /** 固定公历窗口（每年重复），适合法定公历节日与节气。 */
   fixed?: { m: number; d: number; days: number };
-  /** 农历节日的逐年公历窗口（日期依据国务院放假通知与天文台对照表，2026-2029）。 */
+  /** 农历节日的逐年公历窗口（2026-2035；窗口从节日前一天开始，2031 年腊八跨公历年）。 */
   windows?: FestWindow[];
 }
 
@@ -454,6 +455,12 @@ export const FESTIVALS: Record<string, FestDef> = {
       { y: 2027, m: 2, d: 5, days: 9 },
       { y: 2028, m: 1, d: 25, days: 9 },
       { y: 2029, m: 2, d: 12, days: 9 },
+      { y: 2030, m: 2, d: 2, days: 9 },
+      { y: 2031, m: 1, d: 22, days: 9 },
+      { y: 2032, m: 2, d: 10, days: 9 },
+      { y: 2033, m: 1, d: 30, days: 9 },
+      { y: 2034, m: 2, d: 18, days: 9 },
+      { y: 2035, m: 2, d: 7, days: 9 },
     ],
   },
   lantern: {
@@ -463,6 +470,12 @@ export const FESTIVALS: Record<string, FestDef> = {
       { y: 2027, m: 2, d: 19, days: 3 },
       { y: 2028, m: 2, d: 8, days: 3 },
       { y: 2029, m: 2, d: 26, days: 3 },
+      { y: 2030, m: 2, d: 16, days: 3 },
+      { y: 2031, m: 2, d: 5, days: 3 },
+      { y: 2032, m: 2, d: 24, days: 3 },
+      { y: 2033, m: 2, d: 13, days: 3 },
+      { y: 2034, m: 3, d: 4, days: 3 },
+      { y: 2035, m: 2, d: 21, days: 3 },
     ],
   },
   qingming: { nameZh: "清明节", nameEn: "Qingming", fixed: { m: 4, d: 4, days: 3 } },
@@ -474,6 +487,12 @@ export const FESTIVALS: Record<string, FestDef> = {
       { y: 2027, m: 6, d: 8, days: 3 },
       { y: 2028, m: 5, d: 27, days: 3 },
       { y: 2029, m: 6, d: 15, days: 3 },
+      { y: 2030, m: 6, d: 4, days: 3 },
+      { y: 2031, m: 6, d: 23, days: 3 },
+      { y: 2032, m: 6, d: 11, days: 3 },
+      { y: 2033, m: 5, d: 31, days: 3 },
+      { y: 2034, m: 6, d: 19, days: 3 },
+      { y: 2035, m: 6, d: 9, days: 3 },
     ],
   },
   qixi: {
@@ -483,6 +502,12 @@ export const FESTIVALS: Record<string, FestDef> = {
       { y: 2027, m: 8, d: 7, days: 3 },
       { y: 2028, m: 8, d: 25, days: 3 },
       { y: 2029, m: 8, d: 15, days: 3 },
+      { y: 2030, m: 8, d: 4, days: 3 },
+      { y: 2031, m: 8, d: 23, days: 3 },
+      { y: 2032, m: 8, d: 11, days: 3 },
+      { y: 2033, m: 7, d: 31, days: 3 },
+      { y: 2034, m: 8, d: 19, days: 3 },
+      { y: 2035, m: 8, d: 9, days: 3 },
     ],
   },
   midautumn: {
@@ -492,6 +517,12 @@ export const FESTIVALS: Record<string, FestDef> = {
       { y: 2027, m: 9, d: 14, days: 3 },
       { y: 2028, m: 10, d: 2, days: 3 },
       { y: 2029, m: 9, d: 21, days: 3 },
+      { y: 2030, m: 9, d: 11, days: 3 },
+      { y: 2031, m: 9, d: 30, days: 3 },
+      { y: 2032, m: 9, d: 18, days: 3 },
+      { y: 2033, m: 9, d: 7, days: 3 },
+      { y: 2034, m: 9, d: 26, days: 3 },
+      { y: 2035, m: 9, d: 15, days: 3 },
     ],
   },
   national: { nameZh: "国庆节", nameEn: "National Day", fixed: { m: 10, d: 1, days: 7 } },
@@ -502,6 +533,12 @@ export const FESTIVALS: Record<string, FestDef> = {
       { y: 2027, m: 10, d: 7, days: 3 },
       { y: 2028, m: 10, d: 25, days: 3 },
       { y: 2029, m: 10, d: 15, days: 3 },
+      { y: 2030, m: 10, d: 4, days: 3 },
+      { y: 2031, m: 10, d: 23, days: 3 },
+      { y: 2032, m: 10, d: 11, days: 3 },
+      { y: 2033, m: 9, d: 30, days: 3 },
+      { y: 2034, m: 10, d: 19, days: 3 },
+      { y: 2035, m: 10, d: 8, days: 3 },
     ],
   },
   winter: { nameZh: "冬至", nameEn: "Winter Solstice", fixed: { m: 12, d: 21, days: 3 } },
@@ -512,6 +549,13 @@ export const FESTIVALS: Record<string, FestDef> = {
       { y: 2027, m: 1, d: 14, days: 3 },
       { y: 2028, m: 1, d: 3, days: 3 },
       { y: 2029, m: 1, d: 10, days: 3 },
+      { y: 2030, m: 1, d: 10, days: 3 },
+      // 2031 年腊八是 1 月 1 日，活动窗口从 2030-12-31 开始，跨公历年
+      { y: 2030, m: 12, d: 31, days: 3 },
+      { y: 2032, m: 1, d: 19, days: 3 },
+      { y: 2033, m: 1, d: 7, days: 3 },
+      { y: 2034, m: 1, d: 26, days: 3 },
+      { y: 2035, m: 1, d: 15, days: 3 },
     ],
   },
   christmas: { nameZh: "圣诞节", nameEn: "Christmas", fixed: { m: 12, d: 25, days: 3 } },
@@ -523,6 +567,12 @@ function withinWindow(now: number, m: number, d: number, days: number): boolean 
   return now >= start && now < start + days * 86_400_000;
 }
 
+/** 农历节日窗口：起止日期按 FestWindow 自带的年份锚定，允许跨公历年。 */
+function withinDatedWindow(now: number, y: number, m: number, d: number, days: number): boolean {
+  const start = new Date(y, m - 1, d).getTime();
+  return now >= start && now < start + days * 86_400_000;
+}
+
 /** 节日限定作物当前是否在售。 */
 export function festivalActive(fest: string | undefined, now = Date.now()): boolean {
   if (!fest) return false;
@@ -530,13 +580,20 @@ export function festivalActive(fest: string | undefined, now = Date.now()): bool
   if (!f) return false;
   if (f.fixed && withinWindow(now, f.fixed.m, f.fixed.d, f.fixed.days)) return true;
   if (f.windows) {
-    const y = new Date(now).getFullYear();
-    for (const w of f.windows) {
-      if (w.y !== y) continue;
-      if (withinWindow(now, w.m, w.d, w.days)) return true;
-    }
+    for (const w of f.windows) if (withinDatedWindow(now, w.y, w.m, w.d, w.days)) return true;
   }
   return false;
+}
+
+/** 当前生效的节日窗口（用于种子铺展示起止日期）。 */
+export function activeFestivalWindow(fest: string | undefined, now = Date.now()): FestWindow | undefined {
+  if (!fest) return undefined;
+  const f = FESTIVALS[fest];
+  if (!f) return undefined;
+  if (f.fixed && withinWindow(now, f.fixed.m, f.fixed.d, f.fixed.days)) {
+    return { y: new Date(now).getFullYear(), ...f.fixed };
+  }
+  return f.windows?.find((w) => withinDatedWindow(now, w.y, w.m, w.d, w.days));
 }
 
 /** 当前进行中的节日（用于种子铺横幅）。 */
@@ -544,10 +601,7 @@ export function activeFestivals(now = Date.now()): FestDef[] {
   return Object.values(FESTIVALS).filter((f) => {
     if (f.fixed && withinWindow(now, f.fixed.m, f.fixed.d, f.fixed.days)) return true;
     if (f.windows) {
-      const y = new Date(now).getFullYear();
-      for (const w of f.windows) {
-        if (w.y === y && withinWindow(now, w.m, w.d, w.days)) return true;
-      }
+      for (const w of f.windows) if (withinDatedWindow(now, w.y, w.m, w.d, w.days)) return true;
     }
     return false;
   });
@@ -662,9 +716,10 @@ export function buyProp(state: FarmState, propId: string, now = Date.now()): { o
   const props = { ...(state.props ?? {}) };
   props[id] = (props[id] ?? 0) + 1;
   const today = localDay(now);
+  const sameDay = state.propDay === today;
   const propBought = limit
-    ? { ...(state.propDay === today ? state.propBought ?? {} : {}), [id]: (state.propDay === today ? state.propBought?.[id as "water2" | "fert1"] ?? 0 : 0) + 1 }
-    : state.propBought;
+    ? { ...(sameDay ? state.propBought ?? {} : {}), [id]: (sameDay ? state.propBought?.[id as "water2" | "fert1"] ?? 0 : 0) + 1 }
+    : (sameDay ? state.propBought : {});
   return { ok: true, prop, state: { ...state, coins: state.coins - prop.cost, props, propDay: today, propBought } };
 }
 
@@ -713,7 +768,7 @@ export function applyProp(state: FarmState, index: number, propId: string, now =
       nextPlanted = {
         ...nextPlanted,
         watered: true,
-        readyAt: Math.max(now + 1_000, nextPlanted.readyAt - Math.round(def.growMs * 0.05)),
+        readyAt: Math.max(now, nextPlanted.readyAt - Math.round(def.growMs * 0.05)),
       };
     }
     plots[index] = nextPlanted;
@@ -851,7 +906,7 @@ export function eventRound(
       });
     } else if (roll < 0.9) {
       // 蚯蚓松土：瞬时加速
-      plots[i] = { ...planted, readyAt: Math.max(now + 1_000, planted.readyAt - Math.round(remaining * 0.06)) };
+      plots[i] = { ...planted, readyAt: Math.max(now, planted.readyAt - Math.round(remaining * 0.06)) };
       hits.push({
         index: i, kind: "worm",
         msgZh: `蚯蚓来${cropName(def, "zh")}地里松土，长快了一点`,
@@ -859,7 +914,7 @@ export function eventRound(
       });
     } else {
       // 甘露：瞬时加速更多
-      plots[i] = { ...planted, readyAt: Math.max(now + 1_000, planted.readyAt - Math.round(remaining * 0.1)) };
+      plots[i] = { ...planted, readyAt: Math.max(now, planted.readyAt - Math.round(remaining * 0.1)) };
       hits.push({
         index: i, kind: "dew",
         msgZh: `叶尖凝了甘露，${cropName(def, "zh")}长快了一点`,
@@ -1232,6 +1287,12 @@ export function normalizeState(raw: unknown, now = Date.now()): FarmState {
     if (n > 0) specimens[bug.id] = n;
   }
   const rawEvents = Array.isArray(obj.events) ? obj.events : [];
+  const rawNextEventAt =
+    typeof obj.nextEventAt === "number" && Number.isFinite(obj.nextEventAt) && obj.nextEventAt > 0
+      ? obj.nextEventAt
+      : undefined;
+  const nextEventAt =
+    rawNextEventAt !== undefined && rawNextEventAt <= now + EVENT_INTERVAL_MS ? rawNextEventAt : undefined;
   const events: PlotEvent[] = [];
   for (const ev of rawEvents) {
     if (!ev || typeof ev !== "object") continue;
@@ -1241,9 +1302,13 @@ export function normalizeState(raw: unknown, now = Date.now()): FarmState {
     if (idx < 0 || idx >= PLOT_COUNT || (kind !== "drought" && kind !== "pest")) continue;
     if (!plots[idx] || events.some((e) => e.i === idx)) continue;
     const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+    const at = num(r.at);
+    const startAt = num(r.startAt);
+    // 没有起止时间的异常事件无法过期，直接丢弃，避免永久占住地块
+    if (at === undefined && startAt === undefined) continue;
     const clean: PlotEvent = kind === "pest"
-      ? { i: idx, kind, bug: BUGS.some((b) => b.id === r.bug) ? (r.bug as string) : undefined, at: num(r.at), startAt: num(r.startAt) }
-      : { i: idx, kind, at: num(r.at), startAt: num(r.startAt) };
+      ? { i: idx, kind, bug: BUGS.some((b) => b.id === r.bug) ? (r.bug as string) : undefined, at, startAt }
+      : { i: idx, kind, at, startAt };
     events.push(clean);
   }
   const rawProps = obj.props && typeof obj.props === "object" && !Array.isArray(obj.props) ? (obj.props as Record<string, unknown>) : {};
@@ -1300,6 +1365,7 @@ export function normalizeState(raw: unknown, now = Date.now()): FarmState {
     grades,
     props,
     events,
+    nextEventAt,
     stats: {
       planted: toNonNegativeInt(rawStats.planted, 0),
       watered: toNonNegativeInt(rawStats.watered, 0),
@@ -1457,7 +1523,7 @@ export function water(state: FarmState, index: number, now = Date.now()):
   if (now >= planted.readyAt) return { ok: false, reason: "mature" };
   const before = planted.readyAt;
   // 干旱期间 readyAt 已被逐秒冻结（settleEvents），这里只需正常减 5%
-  const after = Math.max(now + 1_000, planted.readyAt - Math.round(def.growMs * 0.05));
+  const after = Math.max(now, planted.readyAt - Math.round(def.growMs * 0.05));
   const plots = state.plots.slice();
   plots[index] = { ...planted, watered: true, readyAt: after };
   const events = (state.events ?? []).filter((e) => !(e.i === index && e.kind === "drought"));

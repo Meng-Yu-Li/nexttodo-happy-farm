@@ -71,6 +71,7 @@ import {
   clearPest,
   settleEvents,
   festivalActive,
+  activeFestivalWindow,
   activeFestivals,
   type PropId,
 } from "./game";
@@ -407,9 +408,16 @@ function renderPlot(index: number, now: number): string {
 
   const st = cropStatus(planted, now);
   const name = esc(cropName(st.def, lang));
+  const ev = (farm.events ?? []).find((e) => e.i === index);
+  const evBadge = ev
+    ? `<button class="plot-event e-${ev.kind}" data-action="clear-event" data-index="${index}" aria-label="${esc(
+        ev.kind === "drought" ? t("干旱了，点按查看说明", "Drought — tap for details") : t("有害虫，点按查看说明", "Pest — tap for details"),
+      )}">${icon(ev.kind === "drought" ? "ui-sun" : "bug-"+bugDef(ev.bug).id)}</button>`
+    : "";
   if (st.mature) {
-    return `<div class="plot mature g${gd.id}" data-plot="${index}" data-sig="m"${propTarget ? ` data-action="use-prop" data-index="${index}"` : ""}>
+    return `<div class="plot mature g${gd.id}" data-plot="${index}" data-sig="m${ev ? ev.kind[0] : ""}"${propTarget ? ` data-action="use-prop" data-index="${index}"` : ""}>
       <span class="plot-no">#${index + 1}</span>
+      ${evBadge}
       ${chip}
       <div class="plot-emoji" aria-hidden="true">${icon(st.def.stages[2])}</div>
       <div class="plot-title">${name} ${esc(t("成熟啦", "is ripe"))}</div>
@@ -421,12 +429,6 @@ function renderPlot(index: number, now: number): string {
   const emoji = st.def.stages[st.stage];
   // 生长阶段复用该作物的成品图做灰色预览（158 种作物均有 ripe 图，不走绿芽 SVG）
   const previewArt = CROP_ART[st.def.stages[2]] ? st.def.stages[2] : emoji;
-  const ev = (farm.events ?? []).find((e) => e.i === index);
-  const evBadge = ev
-    ? `<button class="plot-event e-${ev.kind}" data-action="clear-event" data-index="${index}" aria-label="${esc(
-        ev.kind === "drought" ? t("干旱了，点按查看说明", "Drought — tap for details") : t("有害虫，点按查看说明", "Pest — tap for details"),
-      )}">${icon(ev.kind === "drought" ? "ui-sun" : "bug-"+bugDef(ev.bug).id)}</button>`
-    : "";
   const waterButton = planted.watered
     ? `<button class="plot-btn watered" data-action="water" data-index="${index}" aria-label="${esc(t("已浇水，可点按使用道具水", "Watered — tap to use rich water"))}">${icon("prop-water2")} ${esc(planted.boostWater ? t("已浇道具水", "Rich watered") : t("已浇水", "Watered"))}</button>`
     : `<button class="plot-btn water" data-action="water" data-index="${index}">${icon("prop-water2")} ${esc(t("浇点水", "Water"))}</button>`;
@@ -641,7 +643,7 @@ function seedCards(gradeId: PlotGrade): string {
   return nav + defs.slice(seedPage*PAGE_SIZE,(seedPage+1)*PAGE_SIZE)
     .map(({ def, locked }) => {
       const festival = def.fest ? FESTIVALS[def.fest] : undefined;
-      const windowInfo = festival?.fixed ?? festival?.windows?.find(w=>w.y===new Date().getFullYear());
+      const windowInfo = def.fest ? activeFestivalWindow(def.fest) : undefined;
       const period = windowInfo ? `${windowInfo.m}/${windowInfo.d} ${t(`起 · ${windowInfo.days} 天`,`· ${windowInfo.days} days`)}` : "";
       const status = t("开放中","In season");
       const festRemaining = (def.fest || def.flower) ? festLeft(farm, def.id) : 0;
@@ -1265,7 +1267,8 @@ function tick() {
     // 结算时间并落盘（不重绘：倒计时由随后的逐块更新负责，避免每 500ms 重建 DOM）
     const settled = settleEvents(farm, now);
     farm = settled.state;
-    if (settled.changed) persist();
+    // 不在每个 tick 落盘：干旱/蜗牛对 readyAt 的修正会在事件到期、切后台/关闭或操作时保存；
+    // 如果进程被直接杀掉，下次打开会用事件的 startAt/at 在 settleEvents 里补齐（上限 10 分钟）。
     // 灾害自行过去：到点删事件；若地块空着也一并清掉，避免徽章挂在空地上
     let dropped = false;
     const events = (farm.events ?? []).filter((ev) => {
@@ -2031,16 +2034,30 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+function renderBootError(error: unknown) {
+  booting = false;
+  const message = error instanceof Error ? error.message : String(error);
+  app.innerHTML = `<div class="farm"><section class="field-card" style="padding:28px 18px;text-align:center">
+    <div style="font-size:38px">${icon("grow")}</div>
+    <p style="margin:8px 0 14px;font-weight:700">${esc(t(`农场没打开：${message}`, `Couldn't open the farm: ${message}`))}</p>
+    <button class="plot-btn plant" id="farm-reload">${esc(t("重新加载", "Reload"))}</button>
+  </section></div>`;
+  app.querySelector("#farm-reload")?.addEventListener("click", () => location.reload());
+}
+
 async function start() {
   lang = nt.context.language === "en" ? "en" : "zh";
   render();
+  let raw: unknown;
   try {
-    const raw = await nt.storage.get(STORE_KEY);
-    farm = normalizeState(raw, Date.now());
+    raw = await nt.storage.get(STORE_KEY);
   } catch (error) {
-    console.warn("Happy Farm: load failed, starting fresh", error);
-    farm = defaultState();
+    // 读档失败不能当成新农场：此时继续 start 会随后 persist，用默认存档覆盖掉旧档
+    console.warn("Happy Farm: load failed, keeping save untouched", error);
+    renderBootError(error);
+    return;
   }
+  farm = normalizeState(raw, Date.now());
   activityRunning = !document.hidden;
   lastActivityAt = Date.now();
   const beforeUnlocked = new Set(farm.flowersUnlocked ?? []);
@@ -2096,13 +2113,4 @@ async function start() {
   });
 }
 
-start().catch((error: unknown) => {
-  booting = false;
-  const message = error instanceof Error ? error.message : String(error);
-  app.innerHTML = `<div class="farm"><section class="field-card" style="padding:28px 18px;text-align:center">
-    <div style="font-size:38px">${icon("grow")}</div>
-    <p style="margin:8px 0 14px;font-weight:700">${esc(t(`农场没打开：${message}`, `Couldn't open the farm: ${message}`))}</p>
-    <button class="plot-btn plant" id="farm-reload">${esc(t("重新加载", "Reload"))}</button>
-  </section></div>`;
-  app.querySelector("#farm-reload")?.addEventListener("click", () => location.reload());
-});
+start().catch(renderBootError);

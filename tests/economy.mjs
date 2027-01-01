@@ -377,4 +377,42 @@ assert.equal(migrated.plots[1].readyAt,now+64800000);
 assert.equal(migrated.stats.perCrop[migrated.plots[0].crop].harvests,380);
 assert(migrated.coins>previous.coins);
 assert.equal(g.normalizeState(migrated,now).coins,migrated.coins);
+// 审计回归：读档失败保护相关、事件结算、跨日道具计数、近成熟加速与节日窗口
+{
+ const t0=now;
+ // nextEventAt 读档保留（合理窗口内），异常超远未来时间丢弃
+ const savedNext={...g.defaultState(t0),nextEventAt:t0+300000};
+ assert.equal(g.normalizeState(savedNext,t0).nextEventAt,t0+300000);
+ assert.equal(g.normalizeState({...g.defaultState(t0),nextEventAt:t0+g.EVENT_INTERVAL_MS+1},t0).nextEventAt,undefined);
+ // 无起止时间的异常事件读档时丢弃；只有 at 的旧事件保留
+ const pp=g.plant({...g.defaultState(t0),coins:1000},0,'radish',t0).state;
+ assert.equal(g.normalizeState({...pp,events:[{i:0,kind:'drought'}]},t0).events.length,0);
+ assert.equal(g.normalizeState({...pp,events:[{i:0,kind:'pest',at:t0,bug:'aphid'}]},t0).events.length,1);
+ // 不影响生长的害虫不推进 at、不标 changed；蜗牛仍按 0.5 倍延长 readyAt
+ const withAphid={...pp,events:[{i:0,kind:'pest',startAt:t0,at:t0,bug:'aphid'}]};
+ const stAphid=g.settleEvents(withAphid,t0+5000);
+ assert.equal(stAphid.changed,false);assert.deepEqual(stAphid.state,withAphid);
+ const withSnail={...pp,events:[{i:0,kind:'pest',startAt:t0,at:t0,bug:'snail'}]};
+ const stSnail=g.settleEvents(withSnail,t0+5000);
+ assert.equal(stSnail.changed,true);assert.equal(stSnail.state.plots[0].readyAt,pp.plots[0].readyAt+2500);
+ // 最后不到 1 秒浇水只能提前，不能把 readyAt 推到更晚
+ const rdy=pp.plots[0].readyAt;
+ const near=g.water(pp,0,rdy-500);assert(near.ok);
+ assert(near.state.plots[0].readyAt<=rdy);assert.equal(near.state.plots[0].readyAt,rdy-500);
+ // 页面跨过零点后先买不限购道具，不能把前一天的限购计数算进今天
+ const stale={...g.defaultState(evening),coins:1000000,xp:200000,propDay:g.localDay(evening),propBought:{water2:10}};
+ const boughtPest=g.buyProp(stale,'pestkill',evening+1000);assert(boughtPest.ok);
+ assert.equal(g.propLeft(boughtPest.state,'water2',evening+1000),10);
+ assert(g.buyProp(boughtPest.state,'water2',evening+1000).ok);
+ // 农历节日窗口延续到 2035，2031 腊八从 2030-12-31 开始跨公历年
+ assert(g.festivalActive('springfestival',new Date(2030,1,3,12).getTime()));
+ assert(g.festivalActive('springfestival',new Date(2035,1,8,12).getTime()));
+ assert(g.festivalActive('duanwu',new Date(2033,4,31,12).getTime()));
+ assert(g.festivalActive('midautumn',new Date(2034,8,27,12).getTime()));
+ assert(g.festivalActive('chongyang',new Date(2033,8,30,12).getTime()));
+ assert(g.festivalActive('laba',new Date(2030,11,31,12).getTime()));
+ assert(g.festivalActive('laba',new Date(2031,0,1,12).getTime()));
+ assert.equal(g.festivalActive('laba',new Date(2031,0,3,12).getTime()),false);
+ assert.equal(g.activeFestivalWindow('laba',new Date(2031,0,1,12).getTime())?.y,2030);
+}
 console.log('158 crops, 13 festival windows, 12 flower gods, v5 migration OK');

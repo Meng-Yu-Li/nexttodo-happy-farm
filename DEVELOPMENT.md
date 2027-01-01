@@ -1,4 +1,7 @@
-# Happy Farm 2.10.4
+# Happy Farm 2.10.5
+
+审计修复：读档失败时停在「农场没打开」错误页并保留重新加载按钮，不启动计时、不保存，避免默认存档覆盖旧档；`settleEvents` 对不影响生长的害虫不再推进 `at` 或标记 changed，`tick` 不再每个结算周期调用 `persist`；成熟作物保留害虫徽章和弹层入口，收获前仍可驱逐/用杀虫剂；跨日购买不限购道具时重置旧的 `propBought`，避免把昨天的道具水/化肥限购算到今天；`normalizeState` 保留合理的 `nextEventAt` 并丢弃没有时间戳的异常事件；浇水、蓄水桶和蚯蚓/甘露在剩余不足 1 秒时不再把 `readyAt` 推到更晚；农历节日窗口延续到 2035 年（2031 年腊八跨公历年）。版本 2.10.5，存档仍 v6。
+
 
 基于用户提供的 1.9.2 源码，使用 Node 24 和 Python 3。执行 npm ci、npm run build、npm test、npm run build、npm run check -- --strict。浏览器测试会更新 screenshots，之后重新构建才能将新截图打入 dist/plugin.zip。可使用 CHROME 环境变量指定本机 Chromium。测试通过模拟 nt 接口运行，正式插件不包含模拟数据或测试依赖。
 
